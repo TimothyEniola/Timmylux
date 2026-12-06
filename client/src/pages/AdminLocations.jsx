@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ExternalLink, ImagePlus, MapPin, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "react-toastify";
-import { readStoredArray } from "../utils/storage";
+import { apiRequest } from "../utils/api";
 
 const emptyLocation = {
   name: "",
@@ -13,74 +13,71 @@ const emptyLocation = {
   image: "",
 };
 
-function resizeImage(file) {
-  return new Promise((resolve, reject) => {
-    const objectUrl = URL.createObjectURL(file);
-    const image = new Image();
-    image.onload = () => {
-      const scale = Math.min(1, 1200 / Math.max(image.width, image.height));
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.max(1, Math.round(image.width * scale));
-      canvas.height = Math.max(1, Math.round(image.height * scale));
-      canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
-      URL.revokeObjectURL(objectUrl);
-      resolve(canvas.toDataURL("image/jpeg", 0.8));
-    };
-    image.onerror = () => {
-      URL.revokeObjectURL(objectUrl);
-      reject(new Error("This image could not be opened."));
-    };
-    image.src = objectUrl;
-  });
-}
-
 export default function AdminLocations() {
-  const [locations, setLocations] = useState(() => readStoredArray("companyLocations"));
+  const [locations, setLocations] = useState([]);
   const [form, setForm] = useState({ ...emptyLocation });
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const saveLocations = (nextLocations) => {
-    try {
-      window.localStorage.setItem("companyLocations", JSON.stringify(nextLocations));
-      setLocations(nextLocations);
-      return true;
-    } catch {
-      toast.error("Could not save this location in the browser. Try a smaller photo.");
-      return false;
-    }
-  };
+  useEffect(() => {
+    let active = true;
+    apiRequest("/admin/locations")
+      .then(({ data }) => {
+        if (active) setLocations(data);
+      })
+      .catch((error) => {
+        if (active) toast.error(error.message || "Could not load company locations.");
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleImage = async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
-    if (!file.type.startsWith("image/") || file.size > 10 * 1024 * 1024) {
-      toast.error("Choose an image no larger than 10 MB.");
+    if (!file.type.startsWith("image/") || file.size > 5 * 1024 * 1024) {
+      toast.error("Choose an image no larger than 5 MB.");
       event.target.value = "";
       return;
     }
     setSaving(true);
     try {
-      const imageData = await resizeImage(file);
-      setForm((current) => ({ ...current, image: imageData }));
+      const body = new FormData();
+      body.append("image", file);
+      const response = await apiRequest("/admin/locations/image", { method: "POST", body });
+      setForm((current) => ({ ...current, image: response.data.image }));
     } catch (error) {
-      toast.error(error.message);
+      toast.error(error.message || "Could not upload this photo.");
     } finally {
       setSaving(false);
       event.target.value = "";
     }
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
-    const location = { ...form, id: editingId || Date.now().toString() };
-    const nextLocations = editingId
-      ? locations.map((item) => item.id === editingId ? location : item)
-      : [location, ...locations];
-    if (!saveLocations(nextLocations)) return;
-    setForm({ ...emptyLocation });
-    setEditingId(null);
-    toast.success(editingId ? "Location updated." : "Location added.");
+    setSaving(true);
+    try {
+      const response = await apiRequest(
+        editingId ? `/admin/locations/${editingId}` : "/admin/locations",
+        { method: editingId ? "PUT" : "POST", body: form },
+      );
+      setLocations((current) => editingId
+        ? current.map((location) => location.id === editingId ? response.data : location)
+        : [response.data, ...current]);
+      setForm({ ...emptyLocation });
+      setEditingId(null);
+      toast.success(editingId ? "Location updated." : "Location added.");
+    } catch (error) {
+      toast.error(error.message || "Could not save this location.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const editLocation = (location) => {
@@ -89,13 +86,17 @@ export default function AdminLocations() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const deleteLocation = (id) => {
-    if (saveLocations(locations.filter((location) => location.id !== id))) {
+  const deleteLocation = async (id) => {
+    try {
+      await apiRequest(`/admin/locations/${id}`, { method: "DELETE" });
+      setLocations((current) => current.filter((location) => location.id !== id));
       if (editingId === id) {
         setForm({ ...emptyLocation });
         setEditingId(null);
       }
       toast.success("Location removed.");
+    } catch (error) {
+      toast.error(error.message || "Could not delete this location.");
     }
   };
 
@@ -143,7 +144,7 @@ export default function AdminLocations() {
             {form.image && <img src={form.image} alt="Office preview" className="mt-3 h-40 w-full max-w-sm rounded object-cover" />}
           </div>
           <div className="flex gap-3 sm:col-span-2">
-            <button type="submit" disabled={saving} className="inline-flex items-center gap-2 rounded bg-navy px-4 py-2 font-semibold text-white disabled:opacity-50">
+            <button type="submit" disabled={saving || isLoading} className="inline-flex items-center gap-2 rounded bg-navy px-4 py-2 font-semibold text-white disabled:opacity-50">
               {editingId ? <Pencil size={16} /> : <Plus size={16} />}
               {editingId ? "Save location" : "Add location"}
             </button>
@@ -152,6 +153,7 @@ export default function AdminLocations() {
         </form>
 
         <div className="divide-y divide-gray-200 border-y border-gray-200 bg-white">
+          {isLoading && <p className="p-8 text-center text-sm text-gray-600">Loading locations…</p>}
           {locations.map((location) => (
             <article key={location.id} className="grid gap-4 p-4 sm:grid-cols-[180px_1fr_auto] sm:items-center">
               {location.image ? <img src={location.image} alt={`${location.name} office`} className="aspect-[4/3] w-full rounded object-cover sm:w-[180px]" /> : <div className="flex aspect-[4/3] w-full items-center justify-center rounded bg-gray-100 text-gray-400 sm:w-[180px]"><ImagePlus size={24} /></div>}
@@ -172,7 +174,7 @@ export default function AdminLocations() {
               </div>
             </article>
           ))}
-          {!locations.length && <p className="p-8 text-center text-sm text-gray-600">No locations added yet.</p>}
+          {!isLoading && !locations.length && <p className="p-8 text-center text-sm text-gray-600">No locations added yet.</p>}
         </div>
       </div>
     </main>

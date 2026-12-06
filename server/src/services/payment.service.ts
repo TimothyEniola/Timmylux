@@ -10,14 +10,25 @@ export const initializePayment = async (
   if (!process.env.PAYSTACK_SECRET_KEY) {
     throw new Error('Paystack is not configured. Set PAYSTACK_SECRET_KEY on the server.');
   }
-  const response = await paystackAPI.post('/transaction/initialize', {
-    email,
-    amount: Math.round(amount * 100), // Convert Naira to kobo without float rounding drift
-    reference,
-    callback_url: callbackUrl,
-  });
+  const response = await paystackAPI.post(
+    '/transaction/initialize',
+    {
+      email,
+      amount: Math.round(amount * 100), // Convert Naira to kobo without float rounding drift
+      reference,
+      callback_url: callbackUrl,
+    },
+    { timeout: 15000 }
+  );
 
-  return response.data.data;
+  const paymentData = response.data?.data;
+  if (
+    typeof paymentData?.authorization_url !== 'string' ||
+    paymentData.reference !== reference
+  ) {
+    throw new Error('Paystack did not return valid checkout details. Please try again.');
+  }
+  return paymentData;
 };
 
 export const verifyPayment = async (reference: string) => {

@@ -1,5 +1,6 @@
 import { memo } from "react";
-import { Clock, Eye, Heart, Package, ShoppingCart, Star } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Clock, Eye, Heart, Package, Plus, ShoppingCart, Star } from "lucide-react";
 import { toast } from "react-toastify";
 import useCartStore from "../store/cartStore";
 import useWishlistStore from "../store/wishlistStore";
@@ -54,7 +55,7 @@ const ProductCard = memo(function ProductCard({ product, showDiscount = false })
   };
 
   return (
-    <article className="card card-elevated group relative">
+    <article className="card card-elevated group relative isolate">
       <div className="relative h-64 overflow-hidden">
         {displayImage ? (
           <img
@@ -76,11 +77,11 @@ const ProductCard = memo(function ProductCard({ product, showDiscount = false })
           </span>
         )}
 
-        <div className="absolute right-3 top-3 flex flex-col gap-2">
+        <div className="pointer-events-none absolute right-3 top-3 z-20 flex flex-col gap-2">
           <button
             type="button"
             onClick={handleWishlistToggle}
-            className={`rounded-full p-2 shadow-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--navy) ${
+            className={`pointer-events-auto rounded-full p-2 shadow-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--navy) ${
               wishlisted ? "bg-red-500 text-white" : "bg-white text-gray-600 hover:text-red-500"
             }`}
             aria-label={wishlisted ? `Remove ${product.name} from wishlist` : `Add ${product.name} to wishlist`}
@@ -92,15 +93,18 @@ const ProductCard = memo(function ProductCard({ product, showDiscount = false })
           <button
             type="button"
             onClick={handleAddToCart}
-            className="rounded-full bg-white p-2 text-gray-600 shadow-lg transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--navy)"
+            className="pointer-events-auto rounded-full bg-[#D4AF37] p-2 text-white shadow-lg transition-colors hover:bg-[#b8942a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--navy)"
             aria-label={`${isMadeToOrder(product) ? "Request build" : "Add"} ${product.name} to cart`}
             title={isMadeToOrder(product) ? "Request this made-to-order item" : "Add to Cart"}
           >
-            <ShoppingCart size={16} aria-hidden="true" />
+            <span className="relative block h-4 w-4">
+              <ShoppingCart size={16} aria-hidden="true" />
+              <Plus className="absolute -bottom-1 -right-1 rounded-full bg-white text-[#011F5B]" size={10} strokeWidth={3} aria-hidden="true" />
+            </span>
           </button>
 
           <span
-            className={`rounded-full p-2 text-white shadow-lg ${
+            className={`pointer-events-none rounded-full p-2 text-white shadow-lg ${
               product?.available ? "bg-green-700" : "bg-amber-700"
             }`}
             aria-label={product?.available ? "In stock" : "Made to order"}
@@ -155,6 +159,11 @@ const ProductCard = memo(function ProductCard({ product, showDiscount = false })
           </p>
         )}
       </div>
+      <Link
+        to={`/product/${product.id}`}
+        aria-label={`View ${product?.name || "product"} details`}
+        className="absolute inset-0 z-10 rounded-[inherit] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#011F5B]"
+      />
     </article>
   );
 });

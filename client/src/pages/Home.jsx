@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Package,
@@ -13,11 +13,27 @@ import useProductStore from "../store/productStore";
 import useCurrentTime from "../hooks/useCurrentTime";
 import { getPromotionStatus } from "../utils/productPromotions";
 import { loadHomeContent } from "../data/homepageContent";
+import { mergeHomeContent } from "../data/homepageContent";
 import Loader from "../components/loader";
+import { apiRequest } from "../utils/api";
 
 export default function Home() {
   const navigate = useNavigate();
-  const content = useMemo(() => loadHomeContent(), []);
+  const [content, setContent] = useState(loadHomeContent);
+
+  useEffect(() => {
+    let active = true;
+    apiRequest("/homepage-content")
+      .then(({ data }) => {
+        if (active && data) setContent(mergeHomeContent(data));
+      })
+      .catch((error) => {
+        console.error("Failed to load saved homepage content:", error);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const products = useProductStore((state) => state.products);
   const isLoading = useProductStore((state) => state.isLoading);

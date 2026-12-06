@@ -14,6 +14,7 @@ import {
 import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import useAuthStore from "../store/authStore";
+import { apiRequest } from "../utils/api";
 
 export default function UserProfile() {
   const { user, updateProfile } = useAuthStore();
@@ -35,30 +36,21 @@ export default function UserProfile() {
     }
   }, [user]);
 
-  const [addresses, setAddresses] = useState(() => {
-    try {
-      const saved = localStorage.getItem("userAddress");
-      return saved
-        ? [JSON.parse(saved)]
-        : [
-            {
-              houseNumber: "12A",
-              street: "Luxury Lane",
-              lga: "Premium District",
-              state: "California",
-            },
-          ];
-    } catch {
-      return [
-        {
-          houseNumber: "12A",
-          street: "Luxury Lane",
-          lga: "Premium District",
-          state: "California",
-        },
-      ];
-    }
-  });
+  const [addresses, setAddresses] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    apiRequest("/auth/preferences")
+      .then(({ data }) => {
+        if (active && data.address && Object.values(data.address).some(Boolean)) {
+          setAddresses([data.address]);
+        }
+      })
+      .catch((error) => console.error("Failed to load saved address:", error));
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleChange = (e) => {
     const { name, value } = e.target;

@@ -2,7 +2,7 @@ import ProductCard from "../components/ProductCard";
 import { categories } from "../data/Products";
 import useProductStore from "../store/productStore";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useSearchParams, Link } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import Loader from "../components/loader";
 import EmptyState from "../components/EmptyState";
 
@@ -142,20 +142,11 @@ export default function Products() {
                   {/* Collection Products */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
                     {collectionProducts.map((product) => (
-                      <div key={product.id} className="space-y-4">
+                      <div key={product.id}>
                         <ProductCard
                           product={product}
                           showDiscount={product.featured}
                         />
-
-                        <Link
-                          to={`/product/${product.id}#variations`}
-                          className="block w-full text-center py-2 px-4 rounded-xl border border-gray-200 text-sm font-semibold text-[#011F5B] hover:bg-[#011F5B] hover:text-white hover:border-[#011F5B] transition-all"
-                        >
-                          {product.variations?.length > 0
-                            ? "View Design Variations"
-                            : "View Details"}
-                        </Link>
                       </div>
                     ))}
                   </div>

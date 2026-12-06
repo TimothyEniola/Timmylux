@@ -3,6 +3,8 @@ import * as customController from '../controllers/custom.controller';
 import * as academyController from '../controllers/academy.controller';
 import * as adminController from '../controllers/admin.controller';
 import * as eventController from '../controllers/event.controller';
+import * as paymentSettingsController from '../controllers/payment-settings.controller';
+import * as siteSettingsController from '../controllers/site-settings.controller';
 import { upload } from '../middlewares/upload.middleware';
 
 const router = Router();
@@ -25,5 +27,9 @@ router.get('/events/tickets/verify/:reference', eventController.verifyTicketPaym
 
 // Public coupon verification
 router.get('/coupons/verify/:code', adminController.verifyCoupon);
+router.get('/payment-settings/bank-transfer', paymentSettingsController.getBankTransferSettings);
+router.get('/homepage-content', siteSettingsController.getHomepageContent);
+router.get('/locations', siteSettingsController.getLocations);
+router.get('/policies', siteSettingsController.getPolicies);
 
 export default router;

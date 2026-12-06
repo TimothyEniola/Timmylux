@@ -91,6 +91,18 @@ export default function AdminEditProduct() {
         available: formData.available,
         featuredExpiry:
           formData.featured && hasPromotion ? featuredExpiry : null,
+        promotionDiscountValue:
+          formData.featured && hasPromotion
+            ? Number(promotion.discountValue)
+            : null,
+        promotionStartsAt:
+          formData.featured && hasPromotion
+            ? toIsoDateTime(promotion.startsAt)
+            : null,
+        promotionEndsAt:
+          formData.featured && hasPromotion
+            ? toIsoDateTime(promotion.endsAt)
+            : null,
       };
 
       await apiRequest(`/products/${id}`, {

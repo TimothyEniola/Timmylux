@@ -14,5 +14,8 @@ router.post('/reset-password', authController.resetPassword);
 
 router.get('/profile', authenticate, authController.getProfile);
 router.put('/profile', authenticate, upload.single('profileImage'), authController.updateProfile);
+router.post('/change-password', authenticate, authController.changePassword);
+router.get('/preferences', authenticate, authController.getPreferences);
+router.put('/preferences', authenticate, authController.updatePreferences);
 
 export default router;

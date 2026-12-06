@@ -1,17 +1,43 @@
-import { createElement, useState } from "react";
+import { createElement, useEffect, useState } from "react";
 import { Save, Edit3, Image, Type, Eye, EyeOff } from "lucide-react";
 import { toast } from "react-toastify";
-import { loadHomeContent } from "../data/homepageContent";
+import { loadHomeContent, mergeHomeContent } from "../data/homepageContent";
+import { apiRequest } from "../utils/api";
 
 export default function AdminContentEditor() {
   const [activeSection, setActiveSection] = useState("hero");
   const [content, setContent] = useState(loadHomeContent);
 
   const [previewMode, setPreviewMode] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
-  const saveContent = () => {
-    localStorage.setItem("adminContent", JSON.stringify(content));
-    toast.success("Content saved successfully!");
+  useEffect(() => {
+    let active = true;
+    apiRequest("/admin/homepage-content")
+      .then(({ data }) => {
+        if (active && data) setContent(mergeHomeContent(data));
+      })
+      .catch((error) => {
+        if (active) toast.error(error.message || "Could not load saved homepage content.");
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const saveContent = async () => {
+    setIsSaving(true);
+    try {
+      await apiRequest("/admin/homepage-content", {
+        method: "PUT",
+        body: content,
+      });
+      toast.success("Content saved successfully!");
+    } catch (error) {
+      toast.error(error.message || "Could not save homepage content.");
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const updateContent = (section, field, value) => {
@@ -90,10 +116,11 @@ export default function AdminContentEditor() {
             </button>
             <button
               onClick={saveContent}
+              disabled={isSaving}
               className="btn-primary flex items-center gap-2 px-3 py-2 text-sm md:text-base"
             >
               <Save size={18} />
-              Save Changes
+              {isSaving ? "Saving..." : "Save Changes"}
             </button>
           </div>
         </div>

@@ -134,6 +134,8 @@ const useCartStore = create(
         set({ items: [] });
       },
 
+      resetCart: () => set({ items: [] }),
+
       getTotal: () => {
         return get().items.reduce((total, item) => {
           const price = item.selectedVariation?.price || item.price;

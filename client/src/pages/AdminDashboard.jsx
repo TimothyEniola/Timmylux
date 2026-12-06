@@ -14,7 +14,7 @@ export default function AdminDashboard() {
         const response = await apiRequest('/admin/analytics');
         setData(response.data);
       } catch (error) {
-        console.error("Failed to load dashboard data");
+        console.error("Failed to load dashboard data:", error);
       } finally {
         setIsLoading(false);
       }
@@ -36,40 +36,40 @@ export default function AdminDashboard() {
           <p className="text-gray-600">Welcome back! Here's an overview of your store.</p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          <div className="bg-white rounded-xl shadow-sm p-6 border-l-4 border-[#fbbf24]">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6 mb-8">
+          <div className="bg-white rounded-xl shadow-sm p-4 sm:p-6 border-l-4 border-[#fbbf24]">
             <div className="flex items-center justify-between mb-2">
-              <h3 className="text-gray-600 text-sm font-medium">Total Products</h3>
+              <h3 className="text-gray-600 text-xs sm:text-sm font-medium">Total Products</h3>
               <Package className="text-[#fbbf24]" size={24} />
             </div>
-            <p className="text-3xl font-bold text-[#D4AF37]">{categoryCount}</p>
+            <p className="text-2xl sm:text-3xl font-bold text-[#D4AF37]">{categoryCount}</p>
             <p className="text-xs text-gray-600 mt-1">Active in catalog</p>
           </div>
 
-          <div className="bg-white rounded-xl shadow-sm p-6 border-l-4 border-[#D4AF37]">
+          <div className="bg-white rounded-xl shadow-sm p-4 sm:p-6 border-l-4 border-[#D4AF37]">
             <div className="flex items-center justify-between mb-2">
-              <h3 className="text-gray-600 text-sm font-medium">Paid Orders</h3>
+              <h3 className="text-gray-600 text-xs sm:text-sm font-medium">Paid Orders</h3>
               <TrendingUp className="text-[#D4AF37]" size={24} />
             </div>
-            <p className="text-3xl font-bold text-[#D4AF37]">{data.sales.orderCount}</p>
+            <p className="text-2xl sm:text-3xl font-bold text-[#D4AF37]">{data.sales.orderCount}</p>
             <p className="text-xs mt-1">Confirmed payments</p>
           </div>
 
-          <div className="bg-white rounded-xl shadow-sm p-6 border-l-4 border-[#fbbf24]">
+          <div className="bg-white rounded-xl shadow-sm p-4 sm:p-6 border-l-4 border-[#fbbf24]">
             <div className="flex items-center justify-between mb-2">
-              <h3 className="text-gray-600 text-sm font-medium">Customers</h3>
+              <h3 className="text-gray-600 text-xs sm:text-sm font-medium">Customers</h3>
               <Users className="text-[#fbbf24]" size={24} />
             </div>
-            <p className="text-3xl font-bold text-[#D4AF37]">{data.users.total}</p>
+            <p className="text-2xl sm:text-3xl font-bold text-[#D4AF37]">{data.users.total}</p>
             <p className="text-xs text-gray-500 mt-1">Registered users</p>
           </div>
 
-          <div className="bg-white rounded-xl shadow-sm p-6 border-l-4 border-[#D4AF37]">
+          <div className="bg-white rounded-xl shadow-sm p-4 sm:p-6 border-l-4 border-[#D4AF37]">
             <div className="flex items-center justify-between mb-2">
-              <h3 className="text-gray-600 text-sm font-medium">Total Revenue</h3>
+              <h3 className="text-gray-600 text-xs sm:text-sm font-medium">Total Revenue</h3>
               <DollarSign className="text-[#D4AF37]" size={24} />
             </div>
-            <p className="text-3xl font-bold text-[#D4AF37]">₦{(data.sales.total / 1000000).toFixed(1)}M</p>
+            <p className="text-2xl sm:text-3xl font-bold text-[#D4AF37]">₦{(data.sales.total / 1000000).toFixed(1)}M</p>
             <p className="text-xs text-gray-500 mt-1">From paid orders</p>
           </div>
         </div>

@@ -1,12 +1,15 @@
-import { createElement, useState } from "react";
-import { User, Shield, Bell, Settings, Save } from "lucide-react";
+import { createElement, useEffect, useState } from "react";
+import { User, Shield, Bell, Settings, Save, Landmark } from "lucide-react";
 import { toast } from "react-toastify";
 import useNotificationStore from "../store/notificationStore";
-import { getCurrentUser, setCurrentUser } from "../utils/userHelpers";
 import { readStoredJson } from "../utils/storage";
+import { apiRequest } from "../utils/api";
+import useAuthStore from "../store/authStore";
 
 export default function AdminSettings() {
   const [activeTab, setActiveTab] = useState("profile");
+  const { user, updateProfile } = useAuthStore();
+  const [isSavingSettings, setIsSavingSettings] = useState(false);
 
   const { notifications, markAsRead, markAllAsRead, deleteNotification } =
     useNotificationStore();
@@ -19,8 +22,7 @@ export default function AdminSettings() {
 
   const [formData, setFormData] = useState(() => {
     const savedProfile = readStoredJson("adminProfile", null);
-    const user = getCurrentUser() || {};
-    return savedProfile || { name: user.name || "", email: user.email || "", phone: user.phone || "" };
+    return savedProfile || { name: user?.name || "", email: user?.email || "", phone: user?.phone || "" };
   });
 
   const [passwordData, setPasswordData] = useState({
@@ -28,6 +30,36 @@ export default function AdminSettings() {
     newPassword: "",
     confirmPassword: "",
   });
+  const [bankSettings, setBankSettings] = useState({
+    bankName: "",
+    accountName: "",
+    accountNumber: "",
+  });
+  const [isLoadingBankSettings, setIsLoadingBankSettings] = useState(false);
+  const [isSavingBankSettings, setIsSavingBankSettings] = useState(false);
+  const [bankSettingsError, setBankSettingsError] = useState("");
+
+  useEffect(() => {
+    if (activeTab !== "bank-transfer") return undefined;
+
+    let active = true;
+    setIsLoadingBankSettings(true);
+    setBankSettingsError("");
+    apiRequest("/payment-settings/bank-transfer")
+      .then(({ data }) => {
+        if (active && data) setBankSettings(data);
+      })
+      .catch((error) => {
+        if (active) setBankSettingsError(error.message || "Could not load bank details.");
+      })
+      .finally(() => {
+        if (active) setIsLoadingBankSettings(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [activeTab]);
 
   const [policies, setPolicies] = useState(() => ({
     repairPolicy:
@@ -41,25 +73,86 @@ export default function AdminSettings() {
     ...readStoredJson("adminPolicies", {}),
   }));
 
-  const handleProfileSave = (e) => {
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      apiRequest("/admin/policies"),
+      apiRequest("/auth/preferences"),
+    ])
+      .then(([policyResponse, preferenceResponse]) => {
+        if (!active) return;
+        if (policyResponse.data) setPolicies((current) => ({ ...current, ...policyResponse.data }));
+        if (preferenceResponse.data.notificationPrefs) {
+          setNotificationPrefs(preferenceResponse.data.notificationPrefs);
+        }
+      })
+      .catch((error) => {
+        if (active) toast.error(error.message || "Could not load saved settings.");
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (user) {
+      setFormData((current) => ({
+        ...current,
+        name: user.name || "",
+        email: user.email || "",
+        phone: user.phone || "",
+      }));
+    }
+  }, [user]);
+
+  const handleProfileSave = async (e) => {
     e.preventDefault();
     if (!formData.name.trim()) {
       toast.error("Name is required.");
       return;
     }
-    // Persist to adminProfile and sync currentUser
-    localStorage.setItem("adminProfile", JSON.stringify(formData));
-    const existing = getCurrentUser() || {};
-    setCurrentUser({ ...existing, name: formData.name, email: formData.email });
-    toast.success("Profile updated successfully!");
+    setIsSavingSettings(true);
+    try {
+      await updateProfile({ name: formData.name.trim(), phone: formData.phone });
+      toast.success("Profile updated successfully!");
+    } catch (error) {
+      toast.error(error.message || "Could not update your profile.");
+    } finally {
+      setIsSavingSettings(false);
+    }
   };
 
-  const savePolicies = () => {
-    localStorage.setItem("adminPolicies", JSON.stringify(policies));
-    toast.success("Policies saved successfully!");
+  const savePolicies = async () => {
+    setIsSavingSettings(true);
+    try {
+      await apiRequest("/admin/policies", { method: "PUT", body: policies });
+      toast.success("Policies saved successfully!");
+    } catch (error) {
+      toast.error(error.message || "Could not save company policies.");
+    } finally {
+      setIsSavingSettings(false);
+    }
   };
 
-  const handlePasswordChange = (e) => {
+  const saveBankSettings = async (e) => {
+    e.preventDefault();
+    setIsSavingBankSettings(true);
+    setBankSettingsError("");
+    try {
+      const response = await apiRequest("/admin/payment-settings/bank-transfer", {
+        method: "PUT",
+        body: bankSettings,
+      });
+      setBankSettings(response.data);
+      toast.success("Bank transfer details saved.");
+    } catch (error) {
+      setBankSettingsError(error.message || "Failed to save bank transfer details.");
+    } finally {
+      setIsSavingBankSettings(false);
+    }
+  };
+
+  const handlePasswordChange = async (e) => {
     e.preventDefault();
     if (passwordData.newPassword !== passwordData.confirmPassword) {
       toast.error("Passwords do not match!");
@@ -69,8 +162,37 @@ export default function AdminSettings() {
       toast.error("Password must be at least 6 characters.");
       return;
     }
-    toast.success("Password updated successfully!");
-    setPasswordData({ currentPassword: "", newPassword: "", confirmPassword: "" });
+    setIsSavingSettings(true);
+    try {
+      await apiRequest("/auth/change-password", {
+        method: "POST",
+        body: {
+          currentPassword: passwordData.currentPassword,
+          newPassword: passwordData.newPassword,
+        },
+      });
+      toast.success("Password updated successfully!");
+      setPasswordData({ currentPassword: "", newPassword: "", confirmPassword: "" });
+    } catch (error) {
+      toast.error(error.message || "Could not update your password.");
+    } finally {
+      setIsSavingSettings(false);
+    }
+  };
+
+  const saveNotificationPreferences = async () => {
+    setIsSavingSettings(true);
+    try {
+      await apiRequest("/auth/preferences", {
+        method: "PUT",
+        body: { notificationPrefs },
+      });
+      toast.success("Notification preferences saved.");
+    } catch (error) {
+      toast.error(error.message || "Could not save notification preferences.");
+    } finally {
+      setIsSavingSettings(false);
+    }
   };
 
   const tabs = [
@@ -78,6 +200,7 @@ export default function AdminSettings() {
     { id: "security", label: "Security", icon: Shield },
     { id: "notifications", label: "Notifications", icon: Bell },
     { id: "policies", label: "Policies", icon: Settings },
+    { id: "bank-transfer", label: "Bank Transfer", icon: Landmark },
   ];
 
   return (
@@ -141,7 +264,7 @@ export default function AdminSettings() {
                       type="email"
                       placeholder="admin@example.com"
                       value={formData.email}
-                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                      disabled
                       className="w-full border border-gray-300 p-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#011F5B] text-sm"
                     />
                   </div>
@@ -159,10 +282,72 @@ export default function AdminSettings() {
 
                 <button
                   type="submit"
-                  className="flex items-center gap-2 bg-[#011F5B] text-white px-6 py-3 rounded-xl font-semibold text-sm hover:bg-[#0e2c5b] transition"
+                  disabled={isSavingSettings}
+                  className="flex items-center gap-2 bg-[#011F5B] text-white px-6 py-3 rounded-xl font-semibold text-sm hover:bg-[#0e2c5b] transition disabled:opacity-60"
                 >
                   <Save size={16} />
-                  Save Profile
+                  {isSavingSettings ? "Saving..." : "Save Profile"}
+                </button>
+              </form>
+            )}
+
+            {activeTab === "bank-transfer" && (
+              <form onSubmit={saveBankSettings} className="space-y-5 max-w-lg">
+                <h2 className="text-lg font-bold text-[#011F5B] flex items-center gap-2">
+                  <Landmark size={18} /> Bank Transfer Account
+                </h2>
+                <p className="text-sm text-gray-500">
+                  Customers see these details at checkout. Changes are saved to the database immediately.
+                </p>
+                {isLoadingBankSettings ? (
+                  <p className="text-sm text-gray-500">Loading saved account…</p>
+                ) : (
+                  <div className="space-y-4">
+                    <div>
+                      <label className="mb-1.5 block text-sm font-semibold text-gray-700">Bank name *</label>
+                      <input
+                        value={bankSettings.bankName}
+                        onChange={(e) => setBankSettings({ ...bankSettings, bankName: e.target.value })}
+                        className="w-full rounded-xl border border-gray-300 p-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#011F5B]"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-sm font-semibold text-gray-700">Account name *</label>
+                      <input
+                        value={bankSettings.accountName}
+                        onChange={(e) => setBankSettings({ ...bankSettings, accountName: e.target.value })}
+                        className="w-full rounded-xl border border-gray-300 p-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#011F5B]"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-sm font-semibold text-gray-700">10-digit account number *</label>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        pattern="[0-9]{10}"
+                        maxLength={10}
+                        value={bankSettings.accountNumber}
+                        onChange={(e) => setBankSettings({ ...bankSettings, accountNumber: e.target.value.replace(/\D/g, "") })}
+                        className="w-full rounded-xl border border-gray-300 p-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#011F5B]"
+                        required
+                      />
+                    </div>
+                  </div>
+                )}
+                {bankSettingsError && (
+                  <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+                    {bankSettingsError}
+                  </p>
+                )}
+                <button
+                  type="submit"
+                  disabled={isLoadingBankSettings || isSavingBankSettings}
+                  className="flex items-center gap-2 rounded-xl bg-[#011F5B] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#0e2c5b] disabled:opacity-60"
+                >
+                  <Save size={16} />
+                  {isSavingBankSettings ? "Saving…" : "Save Bank Details"}
                 </button>
               </form>
             )}
@@ -197,10 +382,11 @@ export default function AdminSettings() {
                 </div>
                 <button
                   type="submit"
-                  className="flex items-center gap-2 bg-[#011F5B] text-white px-6 py-3 rounded-xl font-semibold text-sm hover:bg-[#0e2c5b] transition"
+                  disabled={isSavingSettings}
+                  className="flex items-center gap-2 bg-[#011F5B] text-white px-6 py-3 rounded-xl font-semibold text-sm hover:bg-[#0e2c5b] transition disabled:opacity-60"
                 >
                   <Save size={16} />
-                  Update Password
+                  {isSavingSettings ? "Updating..." : "Update Password"}
                 </button>
               </form>
             )}
@@ -230,6 +416,15 @@ export default function AdminSettings() {
                     </label>
                   ))}
                 </div>
+                <button
+                  type="button"
+                  onClick={saveNotificationPreferences}
+                  disabled={isSavingSettings}
+                  className="flex items-center gap-2 rounded-xl bg-[#011F5B] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#0e2c5b] disabled:opacity-60"
+                >
+                  <Save size={16} />
+                  {isSavingSettings ? "Saving..." : "Save Preferences"}
+                </button>
 
                 <div className="bg-gray-50 p-5 rounded-2xl border border-gray-200">
                   <div className="flex items-center justify-between mb-4">
@@ -378,10 +573,11 @@ export default function AdminSettings() {
 
                 <button
                   onClick={savePolicies}
-                  className="flex items-center gap-2 w-full sm:w-auto bg-[#011F5B] text-white px-8 py-3 rounded-xl font-semibold text-sm hover:bg-[#0e2c5b] transition"
+                  disabled={isSavingSettings}
+                  className="flex items-center gap-2 w-full sm:w-auto bg-[#011F5B] text-white px-8 py-3 rounded-xl font-semibold text-sm hover:bg-[#0e2c5b] transition disabled:opacity-60"
                 >
                   <Save size={16} />
-                  Save All Policies
+                  {isSavingSettings ? "Saving..." : "Save All Policies"}
                 </button>
               </div>
             )}

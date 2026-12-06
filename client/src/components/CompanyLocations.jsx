@@ -1,9 +1,27 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Clock3, MapPin, Phone } from "lucide-react";
-import { readStoredArray } from "../utils/storage";
+import { apiRequest } from "../utils/api";
 
 export default function CompanyLocations() {
-  const [locations] = useState(() => readStoredArray("companyLocations"));
+  const [locations, setLocations] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    apiRequest("/locations")
+      .then(({ data }) => {
+        if (active) setLocations(data);
+      })
+      .catch((error) => {
+        console.error("Failed to load company locations:", error);
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <section className="bg-gray-50 px-6 py-16">
@@ -12,7 +30,7 @@ export default function CompanyLocations() {
           <MapPin className="text-primary" size={22} />
           <h2 className="text-2xl font-bold text-navy">Visit Our Locations</h2>
         </div>
-        {locations.length ? <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        {isLoading ? <p className="border-y border-gray-200 py-8 text-sm text-gray-600">Loading locations…</p> : locations.length ? <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {locations.map((location) => (
             <article key={location.id} className="overflow-hidden border border-gray-200 bg-white">
               {location.image && <img src={location.image} alt={`${location.name} office`} className="aspect-[16/10] w-full object-cover" loading="lazy" />}

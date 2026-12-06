@@ -75,8 +75,8 @@ function normalizeCategory(category, index) {
   };
 }
 
-export function loadHomeContent() {
-  const saved = asObject(readStoredJson("adminContent", {}));
+export function mergeHomeContent(value = {}) {
+  const saved = asObject(value);
   const savedFeatures = asObject(saved.features);
   const savedCategories = asObject(saved.categories);
   const savedProducts = asObject(saved.products);
@@ -101,4 +101,8 @@ export function loadHomeContent() {
     },
     products: { ...defaultHomeContent.products, ...savedProducts },
   };
+}
+
+export function loadHomeContent() {
+  return mergeHomeContent(readStoredJson("adminContent", {}));
 }

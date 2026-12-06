@@ -14,6 +14,7 @@ import AdminTopBar from "./components/AdminTopBar";
 import Footer from "./components/Footer";
 import ProtectedRoute from "./components/ProtectedRoute";
 import AdminRoute from "./components/AdminRoute";
+import FloatingCartButton from "./components/FloatingCartButton";
 
 import useAuthStore from "./store/authStore";
 import useCartStore from "./store/cartStore";        
@@ -26,6 +27,7 @@ const About = lazy(() => import("./pages/About"));
 const Products = lazy(() => import("./pages/Products"));
 const Cart = lazy(() => import("./pages/Cart"));
 const Checkout = lazy(() => import("./pages/Checkout"));
+const PaymentVerification = lazy(() => import("./pages/PaymentVerification"));
 const SignIn = lazy(() => import("./pages/SignIn"));
 const SignUp = lazy(() => import("./pages/SignUp"));
 const UserProfile = lazy(() => import("./pages/UserProfile"));
@@ -161,6 +163,14 @@ export default function App() {
               <Route path="/products" element={<Products />} />
               <Route path="/cart" element={<Cart />} />
               <Route path="/checkout" element={<Checkout />} />
+              <Route
+                path="/payment/verify"
+                element={
+                  <ProtectedRoute>
+                    <PaymentVerification />
+                  </ProtectedRoute>
+                }
+              />
               <Route path="/signin" element={<SignIn />} />
               <Route path="/signup" element={<SignUp />} />
               <Route
@@ -358,6 +368,7 @@ export default function App() {
       >
         <Footer />
       </div>
+      {!isAdminRoute && <FloatingCartButton />}
       <ToastContainer
         position="top-right"
         autoClose={3000}

@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import prisma from '../config/database';
+import { getRouteParam } from '../utils/route-params';
 
 export const getWishlist = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -83,7 +84,7 @@ export const removeFromWishlist = async (
 ): Promise<void> => {
   try {
     const userId = req.user!.userId;
-    const { id } = req.params;
+    const id = getRouteParam(req, 'id');
 
     const wishlistItem = await prisma.wishlist.findFirst({
       where: { id, userId },

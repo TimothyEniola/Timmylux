@@ -26,7 +26,7 @@ import useWishlistStore from "../store/wishlistStore";
 import useNotificationStore from "../store/notificationStore";
 import useAuthStore from "../store/authStore";
 
-import logo from "../assets/reallogo.png";
+import logo from "../assets/logo.png";
 
 import ProfileDropdown from "./ProfileDropdown";
 
@@ -94,9 +94,9 @@ export default function UserSidebar({ collapsed, setCollapsed }) {
     <>
       {/* MOBILE TOP BAR */}
       <div className="xl:hidden flex items-center justify-between bg-[#011F5B] text-white px-4 h-16">
-        <img src={logo} alt="Logo" className="h-9" />
+        <img src={logo} alt="TimmyLux" className="h-12 w-auto object-contain" />
 
-        <button onClick={() => setOpen(true)}>
+        <button aria-label="Open navigation menu" onClick={() => setOpen(true)}>
           <Menu size={24} />
         </button>
       </div>
@@ -119,7 +119,7 @@ export default function UserSidebar({ collapsed, setCollapsed }) {
         <div className="flex h-full flex-col">
           {/* HEADER */}
           <div className="flex items-center justify-between px-4 h-16 border-b border-[#D4AF37]/30">
-            {!collapsed && <img src={logo} alt="Logo" className="h-9" />}
+            {(!collapsed || open) && <img src={logo} alt="TimmyLux" className="h-12 w-auto object-contain" />}
 
             <div className="flex items-center gap-2">
               <button
@@ -133,7 +133,11 @@ export default function UserSidebar({ collapsed, setCollapsed }) {
                 )}
               </button>
 
-              <button className="xl:hidden" onClick={() => setOpen(false)}>
+              <button
+                aria-label="Close navigation menu"
+                className="xl:hidden"
+                onClick={() => setOpen(false)}
+              >
                 <X size={22} />
               </button>
             </div>
@@ -163,15 +167,16 @@ export default function UserSidebar({ collapsed, setCollapsed }) {
           </div>
 
           {/* MOBILE QUICK ACTIONS */}
-          <div className="xl:hidden px-4 py-4 border-b border-white/10 flex items-center justify-between">
+          <div className="xl:hidden px-3 py-3 border-b border-white/10 grid grid-cols-3 gap-2">
             {isAuthenticated ? (
               <>
                 {/* Notifications */}
                 <Link
                   to="/notifications"
-                  className="relative flex h-10 w-10 items-center justify-center hover:text-[#D4AF37] transition"
+                  className="relative flex min-w-0 flex-col items-center gap-1 rounded-lg px-1 py-2 text-[10px] hover:text-[#D4AF37] transition"
                 >
                   <Bell size={20} />
+                  <span>Notifications</span>
                   {unreadCount > 0 && (
                     <span className="absolute -top-2 -right-2 bg-red-500 text-[10px] px-1.5 min-w-[16px] h-4 flex items-center justify-center rounded-full">
                       {unreadCount}
@@ -182,9 +187,10 @@ export default function UserSidebar({ collapsed, setCollapsed }) {
                 {/* Wishlist */}
                 <Link
                   to="/wishlist"
-                  className="relative flex h-10 w-10 items-center justify-center hover:text-[#D4AF37] transition"
+                  className="relative flex min-w-0 flex-col items-center gap-1 rounded-lg px-1 py-2 text-[10px] hover:text-[#D4AF37] transition"
                 >
                   <Heart size={20} />
+                  <span>Wishlist</span>
                   {wishlistCount > 0 && (
                     <span className="absolute -top-2 -right-2 bg-[#D4AF37] text-black text-[10px] px-1.5 min-w-[16px] h-4 flex items-center justify-center rounded-full">
                       {wishlistCount}
@@ -195,9 +201,10 @@ export default function UserSidebar({ collapsed, setCollapsed }) {
                 {/* Cart */}
                 <Link
                   to="/cart"
-                  className="relative flex h-10 w-10 items-center justify-center hover:text-[#D4AF37] transition"
+                  className="relative flex min-w-0 flex-col items-center gap-1 rounded-lg px-1 py-2 text-[10px] hover:text-[#D4AF37] transition"
                 >
                   <ShoppingCart size={20} />
+                  <span>Cart</span>
                   {cartCount > 0 && (
                     <span className="absolute -top-2 -right-2 bg-[#D4AF37] text-black text-[10px] px-1.5 min-w-[16px] h-4 flex items-center justify-center rounded-full">
                       {cartCount}
@@ -206,7 +213,7 @@ export default function UserSidebar({ collapsed, setCollapsed }) {
                 </Link>
               </>
             ) : (
-              <div className="flex w-full items-center justify-end gap-3">
+              <div className="col-span-3 flex w-full items-center justify-end gap-3">
                 <Link
                   to="/signin"
                   onClick={() => setOpen(false)}
@@ -246,7 +253,7 @@ export default function UserSidebar({ collapsed, setCollapsed }) {
                 >
                   <Icon size={18} />
 
-                  {!collapsed && item.label}
+                  {(!collapsed || open) && item.label}
                 </Link>
               );
             })}

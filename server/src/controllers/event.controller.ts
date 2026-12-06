@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto';
 import { Request, Response } from 'express';
 import prisma from '../config/database';
 import * as paymentService from '../services/payment.service';
+import { getRouteParam } from '../utils/route-params';
 
 type TicketPrize = { number: string; prize: string; imageUrl?: string };
 
@@ -65,8 +66,13 @@ const normalizeEventData = (body: any) => {
   if (body.gameEnabled && !isTicketedEvent) {
     throw new Error('Online ticket sales can only be enabled for a ticketed event.');
   }
-  const participatingLocationIds = type === 'game' && body.branchEnabled && Array.isArray(body.participatingLocationIds)
-    ? [...new Set(body.participatingLocationIds.map((id: unknown) => String(id).trim()).filter(Boolean))]
+  const rawLocationIds: unknown[] = Array.isArray(body.participatingLocationIds)
+    ? body.participatingLocationIds
+    : [];
+  const participatingLocationIds: string[] = type === 'game' && body.branchEnabled
+    ? [...new Set(rawLocationIds
+      .map((id) => String(id).trim())
+      .filter((id) => id.length > 0))]
     : [];
   const participatingLocations = type === 'game' && body.branchEnabled && Array.isArray(body.participatingLocations)
     ? body.participatingLocations
@@ -205,12 +211,13 @@ export const createEvent = async (req: Request, res: Response): Promise<void> =>
 
 export const updateEvent = async (req: Request, res: Response): Promise<void> => {
   try {
+    const id = getRouteParam(req, 'id');
     const data = normalizeEventData(req.body);
     if (!data.title || !data.description) {
       res.status(400).json({ success: false, message: 'Event title and description are required.' });
       return;
     }
-    const existingEvent = await prisma.event.findUnique({ where: { id: req.params.id } });
+    const existingEvent = await prisma.event.findUnique({ where: { id } });
     if (!existingEvent) {
       res.status(404).json({ success: false, message: 'Event not found.' });
       return;
@@ -227,7 +234,7 @@ export const updateEvent = async (req: Request, res: Response): Promise<void> =>
       return;
     }
     const event = await prisma.event.update({
-      where: { id: req.params.id },
+      where: { id },
       data,
       include: { _count: { select: { tickets: true } } },
     });
@@ -239,12 +246,13 @@ export const updateEvent = async (req: Request, res: Response): Promise<void> =>
 
 export const deleteEvent = async (req: Request, res: Response): Promise<void> => {
   try {
-    const ticketCount = await prisma.eventTicket.count({ where: { eventId: req.params.id } });
+    const id = getRouteParam(req, 'id');
+    const ticketCount = await prisma.eventTicket.count({ where: { eventId: id } });
     if (ticketCount) {
       res.status(409).json({ success: false, message: 'Events with ticket sales cannot be deleted. Deactivate the event instead.' });
       return;
     }
-    await prisma.event.delete({ where: { id: req.params.id } });
+    await prisma.event.delete({ where: { id } });
     res.json({ success: true, message: 'Event deleted successfully.' });
   } catch (error: any) {
     res.status(400).json({ success: false, message: error.message });
@@ -253,8 +261,9 @@ export const deleteEvent = async (req: Request, res: Response): Promise<void> =>
 
 export const getGame = async (req: Request, res: Response): Promise<void> => {
   try {
+    const id = getRouteParam(req, 'id');
     const event = await prisma.event.findFirst({
-      where: { id: req.params.id, type: { in: ['raffle', 'game'] } },
+      where: { id, type: { in: ['raffle', 'game'] } },
     });
     if (!event) {
       res.status(404).json({ success: false, message: 'This ticket game is unavailable.' });
@@ -288,6 +297,7 @@ export const getGame = async (req: Request, res: Response): Promise<void> => {
 export const initializeTicketPayment = async (req: Request, res: Response): Promise<void> => {
   const reference = `TML-EVT-${randomUUID()}`;
   try {
+    const eventId = getRouteParam(req, 'id');
     const { name, email, phone, numbers } = req.body;
     const normalizedName = String(name || '').trim();
     const normalizedEmail = String(email || '').trim().toLowerCase();
@@ -299,7 +309,7 @@ export const initializeTicketPayment = async (req: Request, res: Response): Prom
     }
 
     const event = await prisma.event.findFirst({
-      where: { id: req.params.id, type: { in: ['raffle', 'game'] }, isActive: true, gameEnabled: true },
+      where: { id: eventId, type: { in: ['raffle', 'game'] }, isActive: true, gameEnabled: true },
     });
     if (!event || !event.ticketPrice || !event.ticketPrizes) {
       res.status(404).json({ success: false, message: 'Online ticket sales are unavailable for this game.' });
@@ -356,7 +366,7 @@ export const initializeTicketPayment = async (req: Request, res: Response): Prom
 
 export const verifyTicketPayment = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { reference } = req.params;
+    const reference = getRouteParam(req, 'reference');
     const tickets = await prisma.eventTicket.findMany({ where: { reference } });
     if (!tickets.length) {
       res.status(404).json({ success: false, message: 'Ticket reservation was not found.' });
@@ -411,13 +421,14 @@ export const verifyTicketPayment = async (req: Request, res: Response): Promise<
 
 export const recordBranchTicket = async (req: Request, res: Response): Promise<void> => {
   try {
+    const eventId = getRouteParam(req, 'id');
     const { number, name, email, phone } = req.body;
     const normalizedName = String(name || '').trim();
     const normalizedEmail = String(email || '').trim().toLowerCase();
     const normalizedPhone = String(phone || '').trim();
     const normalizedNumber = String(number || '').trim();
     const event = await prisma.event.findFirst({
-      where: { id: req.params.id, type: { in: ['raffle', 'game'] }, isActive: true },
+      where: { id: eventId, type: { in: ['raffle', 'game'] }, isActive: true },
     });
     if (!event || !event.ticketPrice || !event.ticketPrizes) {
       res.status(404).json({ success: false, message: 'This ticket game is unavailable.' });
@@ -476,9 +487,10 @@ export const recordBranchTicket = async (req: Request, res: Response): Promise<v
 
 export const getEventTickets = async (req: Request, res: Response): Promise<void> => {
   try {
+    const eventId = getRouteParam(req, 'id');
     const tickets = await prisma.eventTicket.findMany({
       where: {
-        eventId: req.params.id,
+        eventId,
         OR: [{ status: 'PAID' }, { status: 'RESERVED', expiresAt: { gt: new Date() } }],
       },
       select: { id: true, number: true, prize: true, prizeImage: true, customerName: true, customerEmail: true, customerPhone: true, paymentMethod: true, status: true, createdAt: true },

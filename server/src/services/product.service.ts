@@ -1,12 +1,52 @@
 import prisma from '../config/database';
 
+const validatePromotion = (
+  discountValue?: number | null,
+  startsAt?: Date | null,
+  endsAt?: Date | null
+) => {
+  if (discountValue == null && startsAt == null && endsAt == null) return;
+  if (
+    discountValue == null ||
+    !Number.isFinite(discountValue) ||
+    discountValue <= 0 ||
+    discountValue > 100 ||
+    !(startsAt instanceof Date) ||
+    Number.isNaN(startsAt.getTime()) ||
+    !(endsAt instanceof Date) ||
+    Number.isNaN(endsAt.getTime()) ||
+    endsAt <= startsAt
+  ) {
+    throw new Error('Promotion requires a valid discount and start/end dates');
+  }
+};
+
+const withPromotion = <T extends {
+  promotionDiscountValue: number | null;
+  promotionStartsAt: Date | null;
+  promotionEndsAt: Date | null;
+}>(product: T) => ({
+  ...product,
+  promotion:
+    product.promotionDiscountValue !== null &&
+    product.promotionStartsAt &&
+    product.promotionEndsAt
+      ? {
+          discountType: 'percentage',
+          discountValue: product.promotionDiscountValue,
+          startsAt: product.promotionStartsAt,
+          endsAt: product.promotionEndsAt,
+        }
+      : null,
+});
+
 export const getAllProducts = async (filters?: {
   category?: string;
   collection?: string;
   featured?: boolean;
   available?: boolean;
 }) => {
-  return prisma.product.findMany({
+  const products = await prisma.product.findMany({
     where: {
       ...(filters?.category && { category: filters.category }),
       ...(filters?.collection && { collection: filters.collection }),
@@ -20,6 +60,7 @@ export const getAllProducts = async (filters?: {
       createdAt: 'desc',
     },
   });
+  return products.map(withPromotion);
 };
 
 export const getProductById = async (id: string) => {
@@ -34,7 +75,7 @@ export const getProductById = async (id: string) => {
     throw new Error('Product not found');
   }
 
-  return product;
+  return withPromotion(product);
 };
 
 export const createProduct = async (data: {
@@ -45,7 +86,11 @@ export const createProduct = async (data: {
   originalPrice?: number;
   description?: string;
   featured?: boolean;
+  available?: boolean;
   featuredExpiry?: Date;
+  promotionDiscountValue?: number | null;
+  promotionStartsAt?: Date | null;
+  promotionEndsAt?: Date | null;
   images: string[];
   variations?: Array<{
     name: string;
@@ -55,7 +100,12 @@ export const createProduct = async (data: {
     image?: string;
   }>;
 }) => {
-  return prisma.product.create({
+  validatePromotion(
+    data.promotionDiscountValue,
+    data.promotionStartsAt,
+    data.promotionEndsAt,
+  );
+  const product = await prisma.product.create({
     data: {
       name: data.name,
       category: data.category,
@@ -64,7 +114,11 @@ export const createProduct = async (data: {
       originalPrice: data.originalPrice,
       description: data.description,
       featured: data.featured || false,
+      available: data.available ?? true,
       featuredExpiry: data.featuredExpiry,
+      promotionDiscountValue: data.promotionDiscountValue,
+      promotionStartsAt: data.promotionStartsAt,
+      promotionEndsAt: data.promotionEndsAt,
       images: data.images,
       variations: data.variations
         ? {
@@ -76,6 +130,7 @@ export const createProduct = async (data: {
       variations: true,
     },
   });
+  return withPromotion(product);
 };
 
 export const updateProduct = async (
@@ -85,21 +140,36 @@ export const updateProduct = async (
     category: string;
     collection: string;
     price: number;
-    originalPrice: number;
+    originalPrice: number | null;
     description: string;
     featured: boolean;
-    featuredExpiry: Date;
+    featuredExpiry: Date | null;
+    promotionDiscountValue: number | null;
+    promotionStartsAt: Date | null;
+    promotionEndsAt: Date | null;
     available: boolean;
     images: string[];
   }>
 ) => {
-  return prisma.product.update({
+  if (
+    data.promotionDiscountValue !== undefined ||
+    data.promotionStartsAt !== undefined ||
+    data.promotionEndsAt !== undefined
+  ) {
+    validatePromotion(
+      data.promotionDiscountValue,
+      data.promotionStartsAt,
+      data.promotionEndsAt,
+    );
+  }
+  const product = await prisma.product.update({
     where: { id },
     data,
     include: {
       variations: true,
     },
   });
+  return withPromotion(product);
 };
 
 export const deleteProduct = async (id: string) => {

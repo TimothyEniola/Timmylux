@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import * as cartService from '../services/cart.service';
+import { getRouteParam } from '../utils/route-params';
 
 export const getCart = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -54,7 +55,7 @@ export const addToCart = async (req: Request, res: Response): Promise<void> => {
 export const updateCartItem = async (req: Request, res: Response): Promise<void> => {
   try {
     const userId = req.user!.userId;
-    const { id } = req.params;
+    const id = getRouteParam(req, 'id');
     const { quantity } = req.body;
 
     if (quantity === undefined) {
@@ -83,7 +84,7 @@ export const updateCartItem = async (req: Request, res: Response): Promise<void>
 export const removeFromCart = async (req: Request, res: Response): Promise<void> => {
   try {
     const userId = req.user!.userId;
-    const { id } = req.params;
+    const id = getRouteParam(req, 'id');
 
     await cartService.removeFromCart(id, userId);
 

@@ -27,7 +27,7 @@ export default function Cart() {
   );
 
   const handleRemoveItem = (item) => {
-    removeItem(item.id);
+    removeItem(item.cartItemId || item.id);
     toast.error(`${item.name} removed from cart.`, {
       position: "top-right",
       autoClose: 3000,
@@ -38,7 +38,7 @@ export default function Cart() {
     if (newQty <= 0) {
       handleRemoveItem(item);
     } else {
-      updateQuantity(item.id, newQty);
+      updateQuantity(item.cartItemId || item.id, newQty);
     }
   };
 
@@ -79,7 +79,7 @@ export default function Cart() {
           <div className="lg:col-span-2 space-y-6">
             {cartItems.map((item) => (
               <div
-                key={item.id}
+                key={item.cartItemId || item.id}
                 className="bg-white rounded-xl shadow-md p-4 sm:p-6 flex flex-col sm:flex-row gap-4"
               >
                 {/* Image */}

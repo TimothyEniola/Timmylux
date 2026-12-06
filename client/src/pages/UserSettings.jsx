@@ -1,14 +1,15 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { User, Shield, Bell } from "lucide-react";
 import { toast } from "react-toastify";
-import { getCurrentUser, setCurrentUser } from "../utils/userHelpers";
 import useNotificationStore from "../store/notificationStore";
-import { readStoredJson } from "../utils/storage";
+import useAuthStore from "../store/authStore";
+import { apiRequest } from "../utils/api";
 
 export default function UserSettings() {
   const [activeTab, setActiveTab] = useState("profile");
-
+  const { user, updateProfile } = useAuthStore();
   const { notifications, markAsRead, markAllAsRead } = useNotificationStore();
+  const [isSaving, setIsSaving] = useState(false);
   const [notificationPrefs, setNotificationPrefs] = useState({
     email: true,
     push: true,
@@ -16,11 +17,10 @@ export default function UserSettings() {
   });
 
   const [formData, setFormData] = useState(() => {
-    const currentUser = getCurrentUser() || {};
     return {
-      name: currentUser.name || "",
-      email: currentUser.email || "",
-      phone: currentUser.phone || "",
+      name: user?.name || "",
+      email: user?.email || "",
+      phone: user?.phone || "",
     };
   });
 
@@ -29,26 +29,52 @@ export default function UserSettings() {
     lga: "",
     state: "",
     houseNumber: "",
-    ...readStoredJson("userAddress", {}),
   }));
 
-  const handleProfileSubmit = (e) => {
+  useEffect(() => {
+    let active = true;
+    apiRequest("/auth/preferences")
+      .then(({ data }) => {
+        if (!active) return;
+        if (data.address) setAddressData((current) => ({ ...current, ...data.address }));
+        if (data.notificationPrefs) setNotificationPrefs(data.notificationPrefs);
+      })
+      .catch((error) => toast.error(error.message || "Could not load your saved preferences."));
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (user) {
+      setFormData({ name: user.name || "", email: user.email || "", phone: user.phone || "" });
+    }
+  }, [user]);
+
+  const handleProfileSubmit = async (e) => {
     e.preventDefault();
-    const currentUser = getCurrentUser() || {};
-    setCurrentUser({
-      ...currentUser,
-      name: formData.name,
-      email: formData.email,
-      phone: formData.phone,
-    });
-    toast.success("Profile updated successfully");
+    setIsSaving(true);
+    try {
+      await updateProfile({ name: formData.name, phone: formData.phone });
+      toast.success("Profile updated successfully");
+    } catch (error) {
+      toast.error(error.message || "Could not update your profile.");
+    } finally {
+      setIsSaving(false);
+    }
   };
 
-  const handleAddressSubmit = (e) => {
+  const handleAddressSubmit = async (e) => {
     e.preventDefault();
-    localStorage.setItem("userAddress", JSON.stringify(addressData));
-    window.dispatchEvent(new Event("userDataChanged"));
-    toast.success("Address saved successfully");
+    setIsSaving(true);
+    try {
+      await apiRequest("/auth/preferences", { method: "PUT", body: { address: addressData } });
+      toast.success("Address saved successfully");
+    } catch (error) {
+      toast.error(error.message || "Could not save your address.");
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const [passwordData, setPasswordData] = useState({
@@ -57,18 +83,43 @@ export default function UserSettings() {
     confirmPassword: "",
   });
 
-  const handlePasswordChange = (e) => {
+  const handlePasswordChange = async (e) => {
     e.preventDefault();
     if (passwordData.newPassword !== passwordData.confirmPassword) {
       toast.error("Passwords do not match!");
       return;
     }
-    toast.success("Password updated (frontend only)");
-    setPasswordData({
-      currentPassword: "",
-      newPassword: "",
-      confirmPassword: "",
-    });
+    setIsSaving(true);
+    try {
+      await apiRequest("/auth/change-password", {
+        method: "POST",
+        body: {
+          currentPassword: passwordData.currentPassword,
+          newPassword: passwordData.newPassword,
+        },
+      });
+      toast.success("Password updated successfully.");
+      setPasswordData({ currentPassword: "", newPassword: "", confirmPassword: "" });
+    } catch (error) {
+      toast.error(error.message || "Could not update your password.");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const saveNotificationPreferences = async () => {
+    setIsSaving(true);
+    try {
+      await apiRequest("/auth/preferences", {
+        method: "PUT",
+        body: { notificationPrefs },
+      });
+      toast.success("Notification preferences saved.");
+    } catch (error) {
+      toast.error(error.message || "Could not save notification preferences.");
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -126,9 +177,7 @@ export default function UserSettings() {
                     type="email"
                     placeholder="Email"
                     value={formData.email}
-                    onChange={(e) =>
-                      setFormData({ ...formData, email: e.target.value })
-                    }
+                    disabled
                     className="w-full border p-3 rounded-lg"
                   />
 
@@ -143,8 +192,8 @@ export default function UserSettings() {
                   />
                 </div>
 
-                <button type="submit" className="btn-primary w-full sm:w-auto">
-                  Update Profile
+                <button type="submit" disabled={isSaving} className="btn-primary w-full sm:w-auto disabled:opacity-60">
+                  {isSaving ? "Saving..." : "Update Profile"}
                 </button>
               </form>
             )}
@@ -210,8 +259,8 @@ export default function UserSettings() {
                   />
                 </div>
 
-                <button type="submit" className="btn-primary w-full sm:w-auto">
-                  Save Address
+                <button type="submit" disabled={isSaving} className="btn-primary w-full sm:w-auto disabled:opacity-60">
+                  {isSaving ? "Saving..." : "Save Address"}
                 </button>
               </form>
             )}
@@ -268,8 +317,8 @@ export default function UserSettings() {
                   required
                 />
 
-                <button type="submit" className="btn-primary w-full">
-                  Update Password
+                <button type="submit" disabled={isSaving} className="btn-primary w-full disabled:opacity-60">
+                  {isSaving ? "Updating..." : "Update Password"}
                 </button>
               </form>
             )}
@@ -295,6 +344,15 @@ export default function UserSettings() {
                     </label>
                   ))}
                 </div>
+
+                  <button
+                    type="button"
+                    onClick={saveNotificationPreferences}
+                    disabled={isSaving}
+                    className="btn-primary disabled:opacity-60"
+                  >
+                    {isSaving ? "Saving..." : "Save Preferences"}
+                  </button>
 
                 <div className="bg-gray-50 p-4 rounded-2xl border border-gray-200">
                   <div className="flex items-center justify-between mb-4">

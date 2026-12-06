@@ -33,3 +33,8 @@ Thumbs.db
 
 # Prisma
 prisma/migrations/
+!prisma/migrations/
+prisma/migrations/*
+!prisma/migrations/20261203104500_add_checkout_payment_and_delivery_details/
+!prisma/migrations/20261203104500_add_checkout_payment_and_delivery_details/migration.sql
+!prisma/migrations/migration_lock.toml

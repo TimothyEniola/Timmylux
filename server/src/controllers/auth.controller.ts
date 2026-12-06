@@ -183,3 +183,71 @@ export const updateProfile = async (req: Request, res: Response): Promise<void> 
     res.status(400).json({ success: false, message: error.message });
   }
 };
+
+export const changePassword = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    if (typeof currentPassword !== 'string' || typeof newPassword !== 'string') {
+      res.status(400).json({ success: false, message: 'Current and new passwords are required.' });
+      return;
+    }
+    await authService.changePassword(req.user!.userId, currentPassword, newPassword);
+    res.json({ success: true, message: 'Password updated successfully.' });
+  } catch (error: any) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+};
+
+export const getPreferences = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const data = await authService.getUserPreferences(req.user!.userId);
+    res.json({ success: true, data });
+  } catch (error: any) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+};
+
+export const updatePreferences = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const body = req.body;
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      res.status(400).json({ success: false, message: 'Preferences must be an object.' });
+      return;
+    }
+
+    const updates: {
+      address?: {
+        houseNumber?: string;
+        street?: string;
+        city?: string;
+        lga?: string;
+        state?: string;
+      };
+      notificationPrefs?: { email: boolean; push: boolean; sms: boolean };
+    } = {};
+    if (body.address && typeof body.address === 'object' && !Array.isArray(body.address)) {
+      const address: NonNullable<typeof updates.address> = {};
+      for (const key of ['houseNumber', 'street', 'city', 'lga', 'state'] as const) {
+        if (typeof body.address[key] === 'string') {
+          address[key] = body.address[key].slice(0, 200);
+        }
+      }
+      updates.address = address;
+    }
+    if (body.notificationPrefs && typeof body.notificationPrefs === 'object' && !Array.isArray(body.notificationPrefs)) {
+      const { email, push, sms } = body.notificationPrefs;
+      if ([email, push, sms].every((value) => typeof value === 'boolean')) {
+        updates.notificationPrefs = { email, push, sms };
+      }
+    }
+    if (!Object.keys(updates).length) {
+      res.status(400).json({ success: false, message: 'No valid profile preferences were provided.' });
+      return;
+    }
+
+    const data = await authService.updateUserPreferences(req.user!.userId, updates);
+    res.json({ success: true, message: 'Preferences saved.', data });
+  } catch (error: any) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+};

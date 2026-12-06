@@ -28,38 +28,42 @@ enum PaymentStatus {
 }
 
 model User {
-  id               String       @id @default(uuid())
-  email            String       @unique
+  id               String     @id @default(uuid())
+  email            String     @unique
   passwordHash     String
   name             String
   phone            String?
   profileImage     String?
-  role             Role         @default(CUSTOMER)
-  isVerified       Boolean      @default(false)
+  role             Role       @default(CUSTOMER)
+  isVerified       Boolean    @default(false)
   resetToken       String?
   resetTokenExpiry DateTime?
+  preferences      Json?
   orders           Order[]
   cartItems        CartItem[]
   wishlistItems    Wishlist[]
-  createdAt        DateTime     @default(now())
+  createdAt        DateTime   @default(now())
 }
 
 model Product {
-  id             String         @id @default(uuid())
-  name           String
-  category       String
-  collection     String?
-  price          Float
-  originalPrice  Float?
-  description    String?
-  featured       Boolean        @default(false)
-  featuredExpiry DateTime?
-  available      Boolean        @default(true)
-  images         String[]
-  variations     Variation[]
-  cartItems      CartItem[]
-  wishlistItems  Wishlist[]
-  createdAt      DateTime       @default(now())
+  id                     String      @id @default(uuid())
+  name                   String
+  category               String
+  collection             String?
+  price                  Float
+  originalPrice          Float?
+  description            String?
+  promotionDiscountValue Float?
+  promotionStartsAt      DateTime?
+  promotionEndsAt        DateTime?
+  featured               Boolean     @default(false)
+  featuredExpiry         DateTime?
+  available              Boolean     @default(true)
+  images                 String[]
+  variations             Variation[]
+  cartItems              CartItem[]
+  wishlistItems          Wishlist[]
+  createdAt              DateTime    @default(now())
 }
 
 model Variation {
@@ -75,28 +79,72 @@ model Variation {
 }
 
 model Order {
-  id            String        @id @default(uuid())
-  userId        String
-  totalAmount   Float
-  status        OrderStatus   @default(PENDING)
-  paymentMethod String
-  paymentStatus PaymentStatus @default(PENDING)
-  paystackRef   String?       @unique
-  items         OrderItem[]
-  user          User          @relation(fields: [userId], references: [id])
-  createdAt     DateTime      @default(now())
+  id                      String        @id @default(uuid())
+  userId                  String
+  totalAmount             Float
+  status                  OrderStatus   @default(PENDING)
+  paymentMethod           String
+  paymentStatus           PaymentStatus @default(PENDING)
+  paystackRef             String?       @unique
+  paymentAuthorizationUrl String?
+  checkoutIdempotencyKey  String?
+  checkoutRequestHash     String?
+  paymentReceiptUrl       String?
+  couponCode              String?
+  discountAmount          Float         @default(0)
+  shippingName            String?
+  shippingEmail           String?
+  shippingPhone           String?
+  shippingAddress         String?
+  shippingCity            String?
+  shippingLga             String?
+  shippingState           String?
+  items                   OrderItem[]
+  user                    User          @relation(fields: [userId], references: [id])
+  createdAt               DateTime      @default(now())
+
+  @@unique([userId, checkoutIdempotencyKey])
 }
 
 model OrderItem {
-  id          String   @id @default(uuid())
-  orderId     String
-  productId      String
-  productName    String   @default("Furniture item")
-  variationId    String?
-  quantity       Int
-  priceAtBuy     Float
-  isMadeToOrder  Boolean  @default(false)
-  order          Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  id            String  @id @default(uuid())
+  orderId       String
+  productId     String
+  productName   String  @default("Furniture item")
+  productImage  String?
+  variationId   String?
+  quantity      Int
+  priceAtBuy    Float
+  isMadeToOrder Boolean @default(false)
+  order         Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+model BankTransferSettings {
+  id            String   @id @default("default")
+  bankName      String
+  accountName   String
+  accountNumber String
+  updatedAt     DateTime @updatedAt
+}
+
+model SiteSettings {
+  id              String   @id @default("default")
+  homepageContent Json?
+  policies        Json?
+  updatedAt       DateTime @updatedAt
+}
+
+model CompanyLocation {
+  id        String   @id @default(uuid())
+  name      String
+  address   String
+  isOpen    Boolean  @default(false)
+  phone     String?
+  hours     String?
+  mapUrl    String?
+  image     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 model CartItem {
@@ -108,7 +156,7 @@ model CartItem {
   user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   product     Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
   variation   Variation? @relation(fields: [variationId], references: [id])
-  
+
   @@unique([userId, productId, variationId])
 }
 
@@ -118,7 +166,7 @@ model Wishlist {
   productId String
   user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
-  
+
   @@unique([userId, productId])
 }
 
@@ -132,33 +180,33 @@ model Coupon {
 }
 
 model Event {
-  id                 String   @id @default(uuid())
-  title              String
-  description        String
-  type               String
-  startTime          String?
-  endTime            String?
-  startDate          DateTime?
-  endDate            DateTime?
-  location           String?
-  image              String?
-  isActive           Boolean  @default(true)
-  gameEnabled              Boolean  @default(false)
-  branchEnabled            Boolean  @default(false)
-  participatingLocationIds String[] @default([])
+  id                       String        @id @default(uuid())
+  title                    String
+  description              String
+  type                     String
+  startTime                String?
+  endTime                  String?
+  startDate                DateTime?
+  endDate                  DateTime?
+  location                 String?
+  image                    String?
+  isActive                 Boolean       @default(true)
+  gameEnabled              Boolean       @default(false)
+  branchEnabled            Boolean       @default(false)
+  participatingLocationIds String[]      @default([])
   participatingLocations   Json?
   ticketPrice              Float?
   ticketPrizes             Json?
   discountPercentage       Float?
-  promoCode          String?
-  maxAttendees       Int?
-  contactInfo        String?
-  targetUrl          String?
-  tickets            EventTicket[]
+  promoCode                String?
+  maxAttendees             Int?
+  contactInfo              String?
+  targetUrl                String?
+  tickets                  EventTicket[]
 }
 
 model EventTicket {
-  id            String   @id @default(uuid())
+  id            String    @id @default(uuid())
   eventId       String
   number        String
   prize         String
@@ -168,13 +216,13 @@ model EventTicket {
   customerPhone String?
   amount        Int
   paymentMethod String
-  status        String   @default("RESERVED")
+  status        String    @default("RESERVED")
   reference     String?
   expiresAt     DateTime?
   branchId      String?
   branchName    String?
-  createdAt     DateTime @default(now())
-  event         Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  createdAt     DateTime  @default(now())
+  event         Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
 
   @@unique([eventId, number])
   @@index([reference])

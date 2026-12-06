@@ -1,12 +1,29 @@
 import { Clock3, ExternalLink, MapPin, Phone } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
-import { useState } from "react";
-import { readStoredArray } from "../utils/storage";
+import { useEffect, useState } from "react";
+import { apiRequest } from "../utils/api";
 
 export default function Locations() {
   const [searchParams] = useSearchParams();
   const gameTitle = searchParams.get("title");
-  const [locations] = useState(() => readStoredArray("companyLocations"));
+  const [locations, setLocations] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  useEffect(() => {
+    let active = true;
+    apiRequest("/locations")
+      .then(({ data }) => {
+        if (active) setLocations(data);
+      })
+      .catch((error) => {
+        console.error("Failed to load company locations:", error);
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
   const hasOpenLocation = locations.some((location) => location.isOpen === true);
 
   return (
@@ -31,7 +48,9 @@ export default function Locations() {
           </div>
         )}
 
-        {locations.length ? (
+        {isLoading ? (
+          <p className="border-y border-gray-200 py-12 text-center text-sm text-gray-600">Loading locations…</p>
+        ) : locations.length ? (
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {locations.map((location) => (
               <article key={location.id} className="overflow-hidden border border-gray-200 bg-white">

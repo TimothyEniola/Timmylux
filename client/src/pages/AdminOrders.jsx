@@ -66,12 +66,14 @@ export default function AdminOrders() {
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [isLoading, setIsLoading] = useState(true);
+  const [showPaymentReviewOnly, setShowPaymentReviewOnly] = useState(false);
+  const [reviewingOrderId, setReviewingOrderId] = useState(null);
 
   const fetchOrders = async () => {
     try {
       const response = await apiRequest("/admin/orders");
       setOrders(response.data);
-    } catch (error) {
+    } catch {
       toast.error("Failed to load orders.");
     } finally {
       setIsLoading(false);
@@ -101,6 +103,28 @@ export default function AdminOrders() {
     }
   };
 
+  const reviewOrderPayment = async (orderId, paymentStatus) => {
+    setReviewingOrderId(orderId);
+    try {
+      const response = await apiRequest(`/admin/orders/${orderId}/payment`, {
+        method: "PUT",
+        body: { paymentStatus },
+      });
+      const updatedOrder = response.data;
+      setOrders((previous) =>
+        previous.map((order) => order.id === orderId ? { ...order, ...updatedOrder } : order),
+      );
+      if (selectedOrder?.id === orderId) {
+        setSelectedOrder((previous) => ({ ...previous, ...updatedOrder }));
+      }
+      toast.success(paymentStatus === "PAID" ? "Payment confirmed." : "Payment rejected.");
+    } catch (error) {
+      toast.error(error.message || "Failed to review payment.");
+    } finally {
+      setReviewingOrderId(null);
+    }
+  };
+
   const shareOrder = async (order) => {
     const itemsList = order.items
       .map(
@@ -126,7 +150,12 @@ export default function AdminOrders() {
     }
   };
 
+  const needsPaymentReview = (order) =>
+    order.paymentMethod === "BANK_TRANSFER" &&
+    order.paymentStatus === "PENDING" &&
+    Boolean(order.paymentReceiptUrl);
   const filteredOrders = orders.filter((order) => {
+    if (showPaymentReviewOnly && !needsPaymentReview(order)) return false;
     const q = searchQuery.trim().toLowerCase();
     if (!q) return true;
     const displayId = order.paystackRef || order.id;
@@ -167,6 +196,12 @@ export default function AdminOrders() {
       color: "bg-green-50 border border-green-200",
       text: "text-green-700",
     },
+    {
+      label: "Payment Review",
+      value: orders.filter(needsPaymentReview).length,
+      color: "bg-red-50 border border-red-200",
+      text: "text-red-700",
+    },
   ];
 
   if (isLoading) {
@@ -189,7 +224,7 @@ export default function AdminOrders() {
           </p>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 mb-8">
           {stats.map(({ label, value, color, text }) => (
             <div key={label} className={`rounded-2xl p-4 ${color}`}>
               <p className={`text-2xl font-extrabold ${text}`}>{value}</p>
@@ -212,6 +247,23 @@ export default function AdminOrders() {
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-11 pr-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#011F5B] text-sm"
           />
+        </div>
+
+        <div className="mb-5 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowPaymentReviewOnly(false)}
+            className={`rounded-lg px-4 py-2 text-sm font-semibold ${!showPaymentReviewOnly ? "bg-[#011F5B] text-white" : "border border-gray-200 bg-white text-gray-700"}`}
+          >
+            All orders
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowPaymentReviewOnly(true)}
+            className={`rounded-lg px-4 py-2 text-sm font-semibold ${showPaymentReviewOnly ? "bg-[#011F5B] text-white" : "border border-gray-200 bg-white text-gray-700"}`}
+          >
+            Payment confirmation ({orders.filter(needsPaymentReview).length})
+          </button>
         </div>
 
         <div className="space-y-4">
@@ -278,6 +330,9 @@ export default function AdminOrders() {
                             <StatusIcon size={12} />
                             {order.status.replace(/_/g, " ")}
                           </span>
+                          <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${order.paymentStatus === "PAID" ? "border-green-200 bg-green-100 text-green-700" : order.paymentStatus === "FAILED" ? "border-red-200 bg-red-100 text-red-700" : "border-amber-200 bg-amber-100 text-amber-800"}`}>
+                            Payment: {order.paymentStatus}
+                          </span>
 
                           {order.items.some((item) => item.isMadeToOrder) && (
                             <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
@@ -302,10 +357,20 @@ export default function AdminOrders() {
                               onClick={() =>
                                 updateOrderStatus(order.id, nextStatus)
                               }
+                              disabled={order.paymentStatus !== "PAID"}
                               className="text-xs bg-[#011F5B] text-white px-3 py-1.5 rounded-full hover:bg-[#0e2c5b] transition flex items-center gap-1"
                             >
                               Move to {nextStatus.replace(/_/g, " ")}{" "}
                               <ChevronRight size={12} />
+                            </button>
+                          )}
+
+                          {needsPaymentReview(order) && (
+                            <button
+                              onClick={() => setSelectedOrder(order)}
+                              className="text-xs bg-[#D4AF37] px-3 py-1.5 rounded-full font-semibold text-[#011F5B] hover:bg-[#c09c2f] transition"
+                            >
+                              Review receipt
                             </button>
                           )}
 
@@ -393,6 +458,54 @@ export default function AdminOrders() {
                 </div>
               </div>
 
+              <div className="rounded-xl border border-gray-200 p-4">
+                <h3 className="mb-3 text-sm font-semibold text-[#011F5B]">Delivery Address</h3>
+                <p className="text-sm font-medium text-gray-800">{selectedOrder.shippingName || selectedOrder.user?.name}</p>
+                <p className="text-sm text-gray-600">{selectedOrder.shippingAddress}</p>
+                <p className="text-sm text-gray-600">
+                  {[selectedOrder.shippingCity, selectedOrder.shippingLga, selectedOrder.shippingState].filter(Boolean).join(", ")}
+                </p>
+                <p className="text-sm text-gray-600">{selectedOrder.shippingPhone || selectedOrder.user?.phone}</p>
+              </div>
+
+              {selectedOrder.paymentMethod === "BANK_TRANSFER" && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+                  <h3 className="mb-3 text-sm font-semibold text-[#011F5B]">Bank-transfer receipt</h3>
+                  {selectedOrder.paymentReceiptUrl ? (
+                    <a href={selectedOrder.paymentReceiptUrl} target="_blank" rel="noreferrer" className="block">
+                      <img
+                        src={selectedOrder.paymentReceiptUrl}
+                        alt="Customer bank-transfer receipt"
+                        className="max-h-64 w-full rounded-lg bg-white object-contain"
+                      />
+                      <span className="mt-2 inline-block text-sm font-semibold text-[#011F5B] underline">Open receipt</span>
+                    </a>
+                  ) : (
+                    <p className="text-sm text-gray-600">No receipt has been uploaded.</p>
+                  )}
+                  {selectedOrder.paymentStatus === "PENDING" && selectedOrder.paymentReceiptUrl && (
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={reviewingOrderId === selectedOrder.id}
+                        onClick={() => reviewOrderPayment(selectedOrder.id, "PAID")}
+                        className="rounded-lg bg-green-700 px-4 py-2 text-sm font-semibold text-white hover:bg-green-800 disabled:opacity-60"
+                      >
+                        Confirm payment
+                      </button>
+                      <button
+                        type="button"
+                        disabled={reviewingOrderId === selectedOrder.id}
+                        onClick={() => reviewOrderPayment(selectedOrder.id, "FAILED")}
+                        className="rounded-lg bg-red-100 px-4 py-2 text-sm font-semibold text-red-800 hover:bg-red-200 disabled:opacity-60"
+                      >
+                        Reject receipt
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div>
                 <h3 className="font-semibold text-[#011F5B] text-sm mb-3 flex items-center gap-2">
                   <Package size={14} /> Order Items
@@ -401,9 +514,18 @@ export default function AdminOrders() {
                   {selectedOrder.items.map((item) => (
                     <div
                       key={item.id}
-                      className="flex items-center justify-between bg-gray-50 rounded-xl px-4 py-3"
+                      className="flex items-center justify-between gap-3 bg-gray-50 rounded-xl px-4 py-3"
                     >
-                      <div>
+                      {item.productImage ? (
+                        <img
+                          src={item.productImage}
+                          alt=""
+                          className="h-14 w-14 shrink-0 rounded-lg object-cover"
+                        />
+                      ) : (
+                        <div className="h-14 w-14 shrink-0 rounded-lg bg-gray-200" aria-hidden="true" />
+                      )}
+                      <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium text-gray-900">
                           {item.productName}
                         </p>
@@ -417,7 +539,7 @@ export default function AdminOrders() {
                         )}
                       </div>
                       <p className="text-sm font-bold text-[#D4AF37]">
-                        ₦{item.priceAtBuy.toLocaleString()}
+                        ₦{(item.priceAtBuy * item.quantity).toLocaleString()}
                       </p>
                     </div>
                   ))}

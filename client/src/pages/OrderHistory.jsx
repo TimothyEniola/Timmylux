@@ -85,7 +85,7 @@ export default function OrderHistory() {
     const itemsList = order.items
       .map(
         (item) =>
-          `${item.productName} (x${item.quantity}) - ₦${item.priceAtBuy.toLocaleString()}`,
+          `${item.productName} (x${item.quantity}) - ₦${(item.priceAtBuy * item.quantity).toLocaleString()}`,
       )
       .join("\n");
 
@@ -169,6 +169,9 @@ export default function OrderHistory() {
                       >
                         {order.status}
                       </span>
+                      <span className={`mt-1 rounded-full border px-3 py-1 text-xs font-semibold ${order.paymentStatus === "PAID" ? "border-green-200 bg-green-50 text-green-700" : order.paymentStatus === "FAILED" ? "border-red-200 bg-red-50 text-red-700" : "border-amber-200 bg-amber-50 text-amber-800"}`}>
+                        Payment: {order.paymentStatus}
+                      </span>
                     </div>
                   </div>
 
@@ -177,14 +180,24 @@ export default function OrderHistory() {
                       <h4 className="font-semibold text-sm mb-2 text-gray-700">
                         Items:
                       </h4>
-                      <ul className="text-sm text-gray-600 space-y-1">
-                        {order.items.slice(0, 2).map((item, index) => (
-                          <li key={item.id} className="truncate">
-                            <span className="font-medium">
-                              {item.productName}
-                            </span>{" "}
-                            (x{item.quantity}) — ₦
-                            {item.priceAtBuy.toLocaleString()}
+                      <ul className="space-y-2 text-sm text-gray-600">
+                        {order.items.slice(0, 2).map((item) => (
+                          <li key={item.id} className="flex items-center gap-2">
+                            {item.productImage ? (
+                              <img
+                                src={item.productImage}
+                                alt=""
+                                className="h-10 w-10 shrink-0 rounded-md object-cover"
+                              />
+                            ) : (
+                              <div className="h-10 w-10 shrink-0 rounded-md bg-gray-100" aria-hidden="true" />
+                            )}
+                            <span className="min-w-0">
+                              <span className="block truncate font-medium">{item.productName}</span>
+                              <span className="block text-xs text-gray-500">
+                                (x{item.quantity}) — ₦{(item.priceAtBuy * item.quantity).toLocaleString()}
+                              </span>
+                            </span>
                           </li>
                         ))}
                         {order.items.length > 2 && (
@@ -300,12 +313,26 @@ export default function OrderHistory() {
                             className={`px-2 py-0.5 rounded text-xs font-bold ${
                               selectedOrder.paymentStatus === "PAID"
                                 ? "bg-green-100 text-green-700"
-                                : "bg-yellow-100 text-yellow-700"
+                                : selectedOrder.paymentStatus === "FAILED"
+                                  ? "bg-red-100 text-red-700"
+                                  : "bg-yellow-100 text-yellow-700"
                             }`}
                           >
                             {selectedOrder.paymentStatus}
                           </span>
                         </div>
+                        {selectedOrder.paymentMethod === "BANK_TRANSFER" &&
+                          selectedOrder.paymentStatus === "PENDING" && (
+                            <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+                              Your receipt is awaiting review. We’ll confirm payment before processing your order.
+                            </p>
+                          )}
+                        {selectedOrder.paymentMethod === "BANK_TRANSFER" &&
+                          selectedOrder.paymentStatus === "FAILED" && (
+                            <p className="rounded-lg bg-red-50 p-3 text-sm text-red-800">
+                              We could not confirm this transfer. Please contact support with your order reference.
+                            </p>
+                          )}
                         <div className="flex justify-between items-center pt-1">
                           <span className="text-gray-600">Total Amount:</span>
                           <span className="text-2xl font-bold text-[#011F5B]">
@@ -351,8 +378,17 @@ export default function OrderHistory() {
                       {selectedOrder.items.map((item) => (
                         <div
                           key={item.id}
-                          className="flex justify-between items-start p-4 bg-white shadow-sm rounded-lg border border-white"
+                          className="flex items-start gap-3 rounded-lg border border-white bg-white p-4 shadow-sm"
                         >
+                          {item.productImage ? (
+                            <img
+                              src={item.productImage}
+                              alt={item.productName}
+                              className="h-16 w-16 shrink-0 rounded-lg object-cover"
+                            />
+                          ) : (
+                            <div className="h-16 w-16 shrink-0 rounded-lg bg-gray-100" aria-hidden="true" />
+                          )}
                           <div className="flex-1 pr-4">
                             <p className="font-semibold text-[#011F5B]">
                               {item.productName}
@@ -373,7 +409,7 @@ export default function OrderHistory() {
                           </div>
                           <div className="text-right shrink-0">
                             <p className="font-bold text-[#D4AF37]">
-                              ₦{item.priceAtBuy.toLocaleString()}
+                              ₦{(item.priceAtBuy * item.quantity).toLocaleString()}
                             </p>
                           </div>
                         </div>

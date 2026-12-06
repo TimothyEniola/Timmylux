@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import * as orderService from '../services/order.service';
 import prisma from '../config/database';
 import { OrderStatus } from '@prisma/client';
+import { getRouteParam } from '../utils/route-params';
 
 export const getAllOrders = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -26,7 +27,7 @@ export const getAllOrders = async (req: Request, res: Response): Promise<void> =
 
 export const updateOrderStatus = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = getRouteParam(req, 'id');
     const { status } = req.body;
 
     if (!status) {
@@ -42,6 +43,33 @@ export const updateOrderStatus = async (req: Request, res: Response): Promise<vo
     res.json({
       success: true,
       message: 'Order status updated',
+      data: order,
+    });
+  } catch (error: any) {
+    res.status(400).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+export const reviewOrderPayment = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const id = getRouteParam(req, 'id');
+    const { paymentStatus } = req.body;
+
+    if (!['PAID', 'FAILED'].includes(paymentStatus)) {
+      res.status(400).json({
+        success: false,
+        message: 'Payment status must be PAID or FAILED',
+      });
+      return;
+    }
+
+    const order = await orderService.reviewOrderPayment(id, paymentStatus);
+    res.json({
+      success: true,
+      message: paymentStatus === 'PAID' ? 'Payment confirmed' : 'Payment rejected',
       data: order,
     });
   } catch (error: any) {
@@ -197,7 +225,7 @@ export const getAllUsers = async (req: Request, res: Response): Promise<void> =>
 
 export const updateUserRole = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = getRouteParam(req, 'id');
     const { role } = req.body;
 
     if (!['CUSTOMER', 'ADMIN', 'SUPERADMIN'].includes(role)) {
@@ -287,7 +315,7 @@ export const getCoupons = async (req: Request, res: Response): Promise<void> => 
 
 export const verifyCoupon = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { code } = req.params;
+    const code = getRouteParam(req, 'code');
 
     const coupon = await prisma.coupon.findUnique({
       where: { code: code.toUpperCase() },
@@ -331,7 +359,7 @@ export const verifyCoupon = async (req: Request, res: Response): Promise<void> =
 
 export const toggleCoupon = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = getRouteParam(req, 'id');
 
     const coupon = await prisma.coupon.findUnique({ where: { id } });
 
@@ -414,7 +442,7 @@ export const getEvents = async (req: Request, res: Response): Promise<void> => {
 
 export const updateEvent = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = getRouteParam(req, 'id');
 
     const event = await prisma.event.update({
       where: { id },
@@ -436,7 +464,7 @@ export const updateEvent = async (req: Request, res: Response): Promise<void> =>
 
 export const deleteEvent = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = getRouteParam(req, 'id');
 
     await prisma.event.delete({ where: { id } });
 
@@ -482,7 +510,7 @@ export const updateApplicationStatus = async (
   res: Response
 ): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = getRouteParam(req, 'id');
     const { status } = req.body;
 
     if (!['pending', 'approved', 'rejected'].includes(status)) {

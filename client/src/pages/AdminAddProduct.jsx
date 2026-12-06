@@ -94,13 +94,32 @@ export default function AdminAddProduct() {
       if (formData.originalPrice)
         submitData.append("originalPrice", formData.originalPrice);
 
-      // Map Promotion Expiry directly into the database if featured
       const hasPromotion = Object.values(promotion).some(Boolean);
-      if (formData.featured && hasPromotion && promotion.endsAt) {
+      if (formData.featured && hasPromotion) {
+        const discountValue = Number(promotion.discountValue);
+        const startsAt = new Date(promotion.startsAt);
+        const endsAt = new Date(promotion.endsAt);
+        if (
+          !Number.isFinite(discountValue) ||
+          discountValue <= 0 ||
+          discountValue > 100 ||
+          Number.isNaN(startsAt.getTime()) ||
+          Number.isNaN(endsAt.getTime()) ||
+          endsAt <= startsAt
+        ) {
+          toast.error(
+            "Enter a valid discount percentage and ensure end time is after start time.",
+          );
+          setIsSubmitting(false);
+          return;
+        }
         submitData.append(
           "featuredExpiry",
-          new Date(promotion.endsAt).toISOString(),
+          endsAt.toISOString(),
         );
+        submitData.append("promotionDiscountValue", String(discountValue));
+        submitData.append("promotionStartsAt", startsAt.toISOString());
+        submitData.append("promotionEndsAt", endsAt.toISOString());
       }
 
       // Backend expects variations as stringified JSON

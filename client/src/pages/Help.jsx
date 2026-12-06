@@ -28,6 +28,7 @@ import {
 import { Link, useLocation } from "react-router-dom";
 import { createElement, useEffect, useState } from "react";
 import { readStoredJson } from "../utils/storage";
+import { apiRequest } from "../utils/api";
 
 const FAQItem = ({ question, answer }) => {
   const [open, setOpen] = useState(false);
@@ -74,13 +75,27 @@ const SectionCard = ({ icon, title, children, accent = false }) => (
 export default function Help() {
   const location = useLocation();
   const [activePolicy, setActivePolicy] = useState("repair");
-  const [policies] = useState(() => ({
+  const [policies, setPolicies] = useState(() => ({
     repairPolicy:
       "For repairs, please call our support team. We only provide repair services for goods purchased directly from us.",
     returnPolicy:
       "Items must be returned within 1-2 weeks after delivery. Contact our support team to arrange collection. We only accept returns for goods purchased from us.",
     ...readStoredJson("adminPolicies", {}),
   }));
+
+  useEffect(() => {
+    let active = true;
+    apiRequest("/policies")
+      .then(({ data }) => {
+        if (active && data) setPolicies((current) => ({ ...current, ...data }));
+      })
+      .catch((error) => {
+        console.error("Failed to load company policies:", error);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!location.hash) return undefined;

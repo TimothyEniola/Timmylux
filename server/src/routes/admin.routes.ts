@@ -1,8 +1,11 @@
 import { Router } from 'express';
 import * as adminController from '../controllers/admin.controller';
 import * as eventController from '../controllers/event.controller';
+import * as paymentSettingsController from '../controllers/payment-settings.controller';
+import * as siteSettingsController from '../controllers/site-settings.controller';
 import { authenticate } from '../middlewares/auth.middleware';
 import { requireRole } from '../middlewares/rbac.middleware';
+import { upload } from '../middlewares/upload.middleware';
 
 const router = Router();
 
@@ -13,6 +16,17 @@ router.use(requireRole(['ADMIN', 'SUPERADMIN']));
 // Orders
 router.get('/orders', adminController.getAllOrders);
 router.put('/orders/:id/status', adminController.updateOrderStatus);
+router.put('/orders/:id/payment', adminController.reviewOrderPayment);
+router.put('/payment-settings/bank-transfer', paymentSettingsController.updateBankTransferSettings);
+router.get('/homepage-content', siteSettingsController.getHomepageContent);
+router.put('/homepage-content', siteSettingsController.saveHomepageContent);
+router.get('/locations', siteSettingsController.getLocations);
+router.post('/locations', siteSettingsController.saveLocation);
+router.put('/locations/:id', siteSettingsController.saveLocation);
+router.delete('/locations/:id', siteSettingsController.deleteLocation);
+router.post('/locations/image', upload.single('image'), siteSettingsController.uploadLocationImage);
+router.get('/policies', siteSettingsController.getPolicies);
+router.put('/policies', siteSettingsController.savePolicies);
 
 // Analytics
 router.get('/analytics', adminController.getAnalytics);

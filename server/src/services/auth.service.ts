@@ -1,4 +1,5 @@
 import bcrypt from "bcryptjs";
+import { Prisma } from "@prisma/client";
 import prisma from "../config/database";
 import { generateToken, generateOTP, generateResetToken } from "../utils/jwt";
 import { sendVerificationEmail, sendPasswordResetEmail } from "./email.service";
@@ -190,4 +191,70 @@ export const updateProfile = async (
       profileImage: true,
     },
   });
+};
+
+export const changePassword = async (
+  userId: string,
+  currentPassword: string,
+  newPassword: string
+) => {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { passwordHash: true },
+  });
+  if (!user || !(await bcrypt.compare(currentPassword, user.passwordHash))) {
+    throw new Error('Current password is incorrect.');
+  }
+  if (newPassword.length < 6) {
+    throw new Error('New password must be at least 6 characters.');
+  }
+
+  const passwordHash = await bcrypt.hash(newPassword, 12);
+  await prisma.user.update({
+    where: { id: userId },
+    data: { passwordHash },
+  });
+};
+
+type AccountPreferences = {
+  address?: {
+    houseNumber?: string;
+    street?: string;
+    city?: string;
+    lga?: string;
+    state?: string;
+  };
+  notificationPrefs?: {
+    email: boolean;
+    push: boolean;
+    sms: boolean;
+  };
+};
+
+export const getUserPreferences = async (userId: string) => {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { preferences: true },
+  });
+  if (!user) throw new Error('User not found');
+  return user.preferences ?? {};
+};
+
+export const updateUserPreferences = async (
+  userId: string,
+  preferences: AccountPreferences
+) => {
+  const current = await getUserPreferences(userId);
+  const currentPreferences =
+    current && typeof current === 'object' && !Array.isArray(current)
+      ? current as Prisma.JsonObject
+      : {};
+  const updated = await prisma.user.update({
+    where: { id: userId },
+    data: {
+      preferences: { ...currentPreferences, ...preferences } as Prisma.InputJsonValue,
+    },
+    select: { preferences: true },
+  });
+  return updated.preferences;
 };

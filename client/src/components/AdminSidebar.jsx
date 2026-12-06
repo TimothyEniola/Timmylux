@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import useNotificationStore from "../store/notificationStore";
-import logo from "../assets/reallogo.png";
+import logo from "../assets/logo.png";
 import AdminDropdown from "./AdminDropdown";
 
 export default function AdminSidebar({ collapsed, setCollapsed }) {
@@ -68,8 +68,12 @@ export default function AdminSidebar({ collapsed, setCollapsed }) {
     <>
       {/* MOBILE TOP BAR */}
       <div className="xl:hidden flex items-center justify-between bg-[#011F5B] text-white px-4 h-16">
-        <img src={logo} alt="Logo" className="h-9" />
-        <button onClick={() => setOpen(true)} className="p-1">
+        <img src={logo} alt="TimmyLux" className="h-12 w-auto object-contain" />
+        <button
+          aria-label="Open admin navigation menu"
+          onClick={() => setOpen(true)}
+          className="p-1"
+        >
           <Menu size={24} />
         </button>
       </div>
@@ -93,7 +97,7 @@ export default function AdminSidebar({ collapsed, setCollapsed }) {
 
           {/* HEADER */}
           <div className="flex items-center justify-between px-4 h-16 border-b border-[#D4AF37]/30 flex-shrink-0">
-            {!collapsed && <img src={logo} alt="Logo" className="h-9" />}
+            {!collapsed && <img src={logo} alt="TimmyLux" className="h-12 w-auto object-contain" />}
             <div className="flex items-center gap-2 ml-auto">
               <button
                 onClick={() => setCollapsed(!collapsed)}
@@ -101,7 +105,11 @@ export default function AdminSidebar({ collapsed, setCollapsed }) {
               >
                 {collapsed ? <ChevronRight size={20} /> : <ChevronLeft size={20} />}
               </button>
-              <button className="xl:hidden p-1" onClick={() => setOpen(false)}>
+              <button
+                aria-label="Close admin navigation menu"
+                className="xl:hidden p-1"
+                onClick={() => setOpen(false)}
+              >
                 <X size={22} />
               </button>
             </div>
@@ -117,15 +125,18 @@ export default function AdminSidebar({ collapsed, setCollapsed }) {
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-4 mt-3">
-              <Link to="/admin/notifications" className="text-white/80 hover:text-[#D4AF37] transition">
+            <div className="grid grid-cols-3 gap-2 mt-3">
+              <Link to="/admin/notifications" className="flex flex-col items-center gap-1 py-2 text-[10px] text-white/80 hover:text-[#D4AF37] transition">
                 <Bell size={20} />
+                <span>Alerts</span>
               </Link>
-              <Link to="/admin/settings" className="text-white/80 hover:text-[#D4AF37] transition">
+              <Link to="/admin/settings" className="flex flex-col items-center gap-1 py-2 text-[10px] text-white/80 hover:text-[#D4AF37] transition">
                 <Settings size={20} />
+                <span>Settings</span>
               </Link>
-              <Link to="/admin/profile" className="text-white/80 hover:text-[#D4AF37] transition">
+              <Link to="/admin/profile" className="flex flex-col items-center gap-1 py-2 text-[10px] text-white/80 hover:text-[#D4AF37] transition">
                 <User size={20} />
+                <span>Profile</span>
               </Link>
             </div>
           </div>

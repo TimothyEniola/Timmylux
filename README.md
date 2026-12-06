@@ -1,6 +1,6 @@
 # Timmy Lux Furniture - E-Commerce Furniture Store
 
-A modern, fully responsive React.js furniture storefront and admin interface. Most store data and checkout flows remain frontend demos; event management and ticket games use the PostgreSQL-backed server API for shared availability and verified Paystack ticket payments.
+A responsive React storefront backed by an Express, Prisma, and PostgreSQL API for product catalog, accounts, authenticated carts and wishlists, checkout, orders, and payment review. Some merchandising, profile preference, and content-management screens still use browser-local data; see the coupling notes below.
 
 ## 🚀 Technology Stack
 
@@ -18,19 +18,9 @@ A modern, fully responsive React.js furniture storefront and admin interface. Mo
 
 ## 📋 Architecture
 
-**Hybrid Application**: The storefront includes frontend demo workflows that persist using browser localStorage. Event management and paid ticket games require the Express/Prisma server and PostgreSQL database. Ticket purchases reserve numbered tickets server-side and are only confirmed after Paystack verification.
+**Hybrid Application**: Core commerce workflows use the Express/Prisma API and PostgreSQL. Authenticated cart and wishlist data is server-backed; guest cart and wishlist state is stored in the browser. Order totals are calculated by the server, including active product promotions and verified coupons. Bank-transfer orders remain pending until an admin reviews the uploaded receipt.
 
-The frontend-only portions are useful for:
-- Prototyping and demonstrations
-- Learning React, Zustand, and Tailwind CSS
-- Portfolio projects
-- E-commerce mockups and UI testing
-- Frontend-only customer support workflows and product demos
-
-**State Management**: Zustand with localStorage persistence for:
-- 🛒 Shopping cart (persists across sessions)
-- ❤️ Wishlist (user-saved favorites)
-- 👤 User authentication state (local session)
+**Remaining local/demo areas**: Academy administration and content, gallery, company locations, collection management, homepage content, notifications, and several profile/settings preferences are still browser-local or incomplete. Events also support legacy local fallback data alongside API-backed event and ticket workflows.
 
 ## 🛠️ Getting Started
 
@@ -53,7 +43,13 @@ npm run build
 npm run preview
 ```
 
-For ticket games, also configure and run the server in `server/`. Apply Prisma migrations, set `DATABASE_URL`, `JWT_SECRET`, `CLIENT_URL=http://localhost:5173`, and `PAYSTACK_SECRET_KEY` in the server environment, then start the API on port 5000. Vite proxies `/api` to that local server. In production, set `VITE_API_URL` to the API base ending in `/api`, set `CLIENT_URL` to the deployed frontend origin, and configure the Paystack webhook URL as `https://<api-host>/api/webhooks/paystack`. Keep the Paystack secret only on the server.
+Configure and run the server in `server/`. Apply pending Prisma migrations with the repository's Prisma 7 config, set `DATABASE_URL`, `JWT_SECRET`, `CLIENT_URL=http://localhost:5173`, and `PAYSTACK_SECRET_KEY` in the server environment, then start the API on port 5000. Vite proxies `/api` to that local server. In production, set `VITE_API_URL` in the frontend build environment to the deployed API base ending in `/api` (for example, `https://<api-host>/api`) and set `CLIENT_URL` on the server to the deployed frontend origin. The Vercel SPA fallback does not proxy API requests, so production API calls require this setting. Configure the Paystack webhook URL as `https://<api-host>/api/webhooks/paystack`. Keep the Paystack secret only on the server.
+
+## Current Backend Coupling
+
+- **API-backed:** authentication and profile endpoint, products and variations, authenticated carts and wishlists, custom requests, checkout and order history, Paystack verification, coupons, product promotions, bank-transfer settings and receipt review, analytics, and order management.
+- **Partially connected:** event administration/tickets can use the API, but the UI retains browser-local legacy events and ticket records. Academy application endpoints exist, but the Academy pages still use local/demo data and do not call them.
+- **Browser-local or incomplete:** academy content/applications/graduation and locations, gallery, company locations, collection CRUD, homepage content, notifications, saved user addresses and several account/admin preferences. The user/admin password forms are not connected to a password-change API.
 
 ## 📱 Features
 
@@ -72,7 +68,9 @@ For ticket games, also configure and run the server in `server/`. Apply Prisma m
 - ✅ **Product Variations**: Each product has 3+ design variations with different colors, materials, and price points
 - ✅ **Shopping Cart**: Add/remove items with quantity management, persisted with localStorage
 - ✅ **Wishlist**: Save favorite items for later, persistent across sessions
-- ✅ **Checkout**: Paystack + Cash on Delivery frontend demo with live order summary
+- ✅ **Checkout**: Paystack and manual bank transfer with receipt upload and admin payment review
+  - State, LGA, and city/town selectors are constrained to Nigerian location data
+  - Server-calculated product promotions and coupons are reflected in the order total
   - Product images displayed for each item
   - **Variation Selector**: Select collection type (color/material) for each product during checkout
   - Real-time price updates based on selected variation
@@ -102,7 +100,7 @@ For ticket games, also configure and run the server in `server/`. Apply Prisma m
 - ✅ **Featured Products**: Curate homepage featured items with star toggle
 - ✅ **Admin Profile**: View and edit admin account information with profile picture
 - ✅ **Order Management**: View and manage customer orders
-- ✅ **Admin Settings**: Access control and permissions management
+- ✅ **Admin Settings**: Editable bank-transfer account details and administrative preferences
 
 ## 📄 Pages & Routes
 
@@ -138,7 +136,7 @@ The enhanced shop page showcases 20+ premium furniture products organized into 8
 | `/about` | About.jsx | About the company page |
 | `/custom-request` | CustomRequest.jsx | Request custom furniture |
 | `/cart` | Cart.jsx | Shopping cart review & checkout |
-| `/checkout` | Checkout.jsx | Payment and order confirmation with Paystack/COD frontend demo |
+| `/checkout` | Checkout.jsx | Paystack or bank-transfer checkout and order confirmation |
 | `/wishlist` | Wishlist.jsx | Saved favorite items |
 | `/order-history` | OrderHistory.jsx | View past orders |
 | `/track-order` | TrackOrder.jsx | Track order status |
@@ -179,7 +177,7 @@ client/
 │   │   ├── Home.jsx
 │   │   ├── Products.jsx         # Shop page with 20+ products organized in 8 collections
 │   │   ├── Cart.jsx             # Shopping cart page
-│   │   ├── Checkout.jsx         # Checkout with Paystack + COD frontend demo
+│   │   ├── Checkout.jsx         # Paystack and bank-transfer checkout
 │   │   ├── Wishlist.jsx
 │   │   ├── UserProfile.jsx      # User profile with image upload
 │   │   ├── AdminDashboard.jsx   # Admin overview dashboard
@@ -311,15 +309,9 @@ The navbar automatically highlights the current page with a gold color (`#D4AF37
 
 **Implementation**: Check `components/Navbar.jsx` for active page detection logic.
 
-## 🔐 Authentication (Frontend Demo)
+## 🔐 Authentication
 
-**Note**: This is a frontend-only demo without backend authentication. Sign-in/signup pages show the UI, but authentication is mocked using localStorage for demonstration.
-
-**To Backend Integration**:
-1. Replace login logic with API calls to your backend
-2. Store JWT tokens in localStorage
-3. Add token validation to ProtectedRoute component
-4. Implement refresh token rotation
+Sign-in, registration, email verification, profile retrieval, and logout use the server authentication API. The client includes credentials with API requests; configure `JWT_SECRET` and the frontend origin in the server environment.
 
 ## 📱 Responsive Design
 

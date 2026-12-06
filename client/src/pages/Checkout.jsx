@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Truck,
   CreditCard,
@@ -8,11 +8,12 @@ import {
   Clock3,
   PackageCheck,
   Loader2,
+  Landmark,
+  Upload,
 } from "lucide-react";
 import { toast } from "react-toastify";
 import useCartStore from "../store/cartStore";
 import useAuthStore from "../store/authStore";
-import useNotificationStore from "../store/notificationStore";
 import useProductStore from "../store/productStore";
 import useCurrentTime from "../hooks/useCurrentTime";
 import { getProductPriceInfo } from "../utils/productPromotions";
@@ -22,19 +23,31 @@ import {
 } from "../utils/productAvailability";
 import { Link, useNavigate } from "react-router-dom";
 import { apiRequest } from "../utils/api";
+import { NIGERIA_STATES } from "../data/nigeriaLocations";
 
 export default function Checkout() {
   const navigate = useNavigate();
   const { isAuthenticated, user } = useAuthStore();
-  const { items, updateVariation, clearCart } = useCartStore();
+  const { items, updateVariation, resetCart } = useCartStore();
   const products = useProductStore((state) => state.products);
-  const { addNotification } = useNotificationStore();
 
   const hasTimedProducts = products.some((product) => product.promotion);
   const now = useCurrentTime(1000, hasTimedProducts);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [orderConfirmation, setOrderConfirmation] = useState(null);
+  const [bankSettings, setBankSettings] = useState(null);
+  const [isLoadingBankSettings, setIsLoadingBankSettings] = useState(false);
+  const [bankSettingsError, setBankSettingsError] = useState("");
+  const [paymentReceipt, setPaymentReceipt] = useState(null);
+  const [checkoutIdempotencyKey] = useState(() => {
+    const storageKey = "timmylux.checkout-idempotency-key";
+    const existingKey = sessionStorage.getItem(storageKey);
+    if (existingKey) return existingKey;
+    const newKey = crypto.randomUUID();
+    sessionStorage.setItem(storageKey, newKey);
+    return newKey;
+  });
 
   const [formData, setFormData] = useState({
     fullName: user?.name || "",
@@ -42,13 +55,41 @@ export default function Checkout() {
     email: user?.email || "",
     address: "",
     city: "",
+    lga: "",
     state: "",
   });
+
+  useEffect(() => {
+    if (!isAuthenticated) return undefined;
+    let active = true;
+    apiRequest("/auth/preferences")
+      .then(({ data }) => {
+        if (!active || !data.address) return;
+        const address = data.address;
+        const savedStreet = [address.houseNumber, address.street].filter(Boolean).join(" ");
+        setFormData((current) => ({
+          ...current,
+          address: current.address || savedStreet,
+          city: current.city || address.city || "",
+          lga: current.lga || address.lga || "",
+          state: current.state || address.state || "",
+        }));
+      })
+      .catch((error) => {
+        console.error("Could not load saved delivery details:", error);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated]);
 
   const [paymentMethod, setPaymentMethod] = useState("PAYSTACK");
   const [expandedVariations, setExpandedVariations] = useState({});
   const [couponCode, setCouponCode] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState(null);
+  const selectedState = NIGERIA_STATES.find(
+    (state) => state.name === formData.state,
+  );
 
   // Sync cart items with latest catalog pricing and variations
   const checkoutItems = useMemo(
@@ -81,6 +122,29 @@ export default function Checkout() {
   );
 
   const hasMadeToOrderItems = madeToOrderItems.length > 0;
+
+  useEffect(() => {
+    if (paymentMethod !== "BANK_TRANSFER" || hasMadeToOrderItems) return undefined;
+
+    let active = true;
+    setIsLoadingBankSettings(true);
+    setBankSettings(null);
+    setBankSettingsError("");
+    apiRequest("/payment-settings/bank-transfer")
+      .then((response) => {
+        if (active) setBankSettings(response.data);
+      })
+      .catch((error) => {
+        if (active) setBankSettingsError(error.message || "Could not load bank details.");
+      })
+      .finally(() => {
+        if (active) setIsLoadingBankSettings(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [paymentMethod, hasMadeToOrderItems]);
 
   const total = useMemo(
     () =>
@@ -133,10 +197,22 @@ export default function Checkout() {
       !formData.fullName.trim() ||
       !formData.phone.trim() ||
       !formData.address.trim() ||
-      !formData.city.trim()
+      !formData.city.trim() ||
+      !formData.lga.trim() ||
+      !formData.state.trim()
     ) {
       toast.error("Please fill in all required delivery fields");
       return false;
+    }
+    if (paymentMethod === "BANK_TRANSFER" && !hasMadeToOrderItems) {
+      if (!bankSettings) {
+        toast.error("Bank transfer details are not available. Please contact support.");
+        return false;
+      }
+      if (!paymentReceipt) {
+        toast.error("Upload your bank-transfer receipt before placing the order.");
+        return false;
+      }
     }
     return true;
   };
@@ -152,21 +228,38 @@ export default function Checkout() {
 
     try {
       // Create the order via the backend API
+      const shippingDetails = {
+        fullName: formData.fullName,
+        email: formData.email,
+        phone: formData.phone,
+        address: formData.address,
+        city: formData.city,
+        lga: formData.lga,
+        state: formData.state,
+      };
+      let body = {
+        paymentMethod: method,
+        couponCode: appliedCoupon?.code || undefined,
+        shippingDetails,
+      };
+
+      if (paymentMethod === "BANK_TRANSFER" && !hasMadeToOrderItems) {
+        const formDataBody = new FormData();
+        formDataBody.append("paymentMethod", method);
+        formDataBody.append("shippingDetails", JSON.stringify(shippingDetails));
+        if (appliedCoupon?.code) formDataBody.append("couponCode", appliedCoupon.code);
+        formDataBody.append("paymentReceipt", paymentReceipt);
+        body = formDataBody;
+      }
+
       const response = await apiRequest("/orders", {
         method: "POST",
-        body: {
-          paymentMethod: method,
-          couponCode: appliedCoupon?.code || undefined,
-          shippingDetails: {
-            address: formData.address,
-            city: formData.city,
-            state: formData.state,
-            phone: formData.phone,
-          },
-        },
+        body,
+        headers: { "Idempotency-Key": checkoutIdempotencyKey },
       });
 
-      clearCart();
+      sessionStorage.removeItem("timmylux.checkout-idempotency-key");
+      resetCart();
 
       // Handle response based on payment method and item types
       if (response.data?.madeToOrder) {
@@ -181,14 +274,12 @@ export default function Checkout() {
         // Redirect user to Paystack checkout page
         window.location.href = response.data.paymentUrl;
       } else {
-        // Bank Transfer / COD fallback
         setOrderConfirmation({
           orderId: response.data.order.id,
           hasMadeToOrderItems: false,
-          message:
-            "Please proceed with bank transfer to the details provided in your email.",
+          message: "Your receipt has been submitted. We’ll confirm your payment before processing the order.",
         });
-        toast.success("Order placed successfully!");
+        toast.success("Order submitted for payment confirmation.");
       }
     } catch (error) {
       toast.error(
@@ -259,10 +350,12 @@ export default function Checkout() {
   }
 
   const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value,
-    });
+    const { name, value } = e.target;
+    setFormData((previous) => ({
+      ...previous,
+      [name]: value,
+      ...(name === "state" ? { lga: "", city: "" } : {}),
+    }));
   };
 
   return (
@@ -370,32 +463,65 @@ export default function Checkout() {
                   />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      City *
-                    </label>
-                    <input
-                      type="text"
-                      name="city"
-                      value={formData.city}
-                      onChange={handleChange}
-                      className="input-premium"
-                      required
-                    />
-                  </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
                       State *
                     </label>
-                    <input
-                      type="text"
+                    <select
                       name="state"
                       value={formData.state}
                       onChange={handleChange}
                       className="input-premium"
                       required
-                    />
+                    >
+                      <option value="">Select state</option>
+                      {NIGERIA_STATES.map((state) => (
+                        <option key={state.name} value={state.name}>
+                          {state.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      LGA *
+                    </label>
+                    <select
+                      name="lga"
+                      value={formData.lga}
+                      onChange={handleChange}
+                      className="input-premium"
+                      required
+                      disabled={!selectedState}
+                    >
+                      <option value="">Select LGA</option>
+                      {(selectedState?.lgas || []).map((lga) => (
+                        <option key={lga} value={lga}>
+                          {lga}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      City / Town *
+                    </label>
+                    <select
+                      name="city"
+                      value={formData.city}
+                      onChange={handleChange}
+                      className="input-premium"
+                      required
+                      disabled={!selectedState}
+                    >
+                      <option value="">Select city or town</option>
+                      {(selectedState?.towns || []).map((town) => (
+                        <option key={town} value={town}>
+                          {town}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </div>
               </form>
@@ -415,7 +541,10 @@ export default function Checkout() {
                     name="paymentMethod"
                     value="PAYSTACK"
                     checked={paymentMethod === "PAYSTACK"}
-                    onChange={(e) => setPaymentMethod(e.target.value)}
+                    onChange={(e) => {
+                      setPaymentMethod(e.target.value);
+                      setPaymentReceipt(null);
+                    }}
                     disabled={hasMadeToOrderItems}
                     className="h-5 w-5 accent-[#D4AF37]"
                   />
@@ -444,7 +573,10 @@ export default function Checkout() {
                     name="paymentMethod"
                     value="BANK_TRANSFER"
                     checked={paymentMethod === "BANK_TRANSFER"}
-                    onChange={(e) => setPaymentMethod(e.target.value)}
+                    onChange={(e) => {
+                      setPaymentMethod(e.target.value);
+                      setPaymentReceipt(null);
+                    }}
                     className="w-5 h-5 accent-[#D4AF37]"
                   />
                   <div className="flex items-center gap-3 flex-1">
@@ -467,10 +599,76 @@ export default function Checkout() {
                 </label>
               </div>
 
+              {paymentMethod === "BANK_TRANSFER" && !hasMadeToOrderItems && (
+                <div className="mt-5 space-y-4 rounded-xl border border-[#D4AF37]/40 bg-[#D4AF37]/5 p-5">
+                  <div className="flex items-center gap-2">
+                    <Landmark className="text-[#011F5B]" size={20} />
+                    <h3 className="font-bold text-[#011F5B]">Transfer details</h3>
+                  </div>
+                  {isLoadingBankSettings ? (
+                    <p className="text-sm text-gray-600">Loading account details…</p>
+                  ) : bankSettingsError ? (
+                    <p role="alert" className="text-sm text-red-700">{bankSettingsError}</p>
+                  ) : bankSettings ? (
+                    <dl className="grid gap-2 text-sm sm:grid-cols-2">
+                      <div><dt className="text-gray-500">Bank</dt><dd className="font-semibold">{bankSettings.bankName}</dd></div>
+                      <div><dt className="text-gray-500">Account name</dt><dd className="font-semibold">{bankSettings.accountName}</dd></div>
+                      <div><dt className="text-gray-500">Account number</dt><dd className="font-semibold tracking-wide">{bankSettings.accountNumber}</dd></div>
+                      <div><dt className="text-gray-500">Amount</dt><dd className="font-semibold">₦{finalTotal.toLocaleString()}</dd></div>
+                    </dl>
+                  ) : (
+                    <p role="alert" className="text-sm text-amber-800">
+                      Bank transfer is not configured yet. Please contact support or choose another payment method.
+                    </p>
+                  )}
+
+                  <div>
+                    <label htmlFor="payment-receipt" className="mb-2 block text-sm font-semibold text-gray-700">
+                      Upload payment receipt *
+                    </label>
+                    <label
+                      htmlFor="payment-receipt"
+                      className="flex cursor-pointer items-center gap-3 rounded-lg border border-dashed border-gray-300 bg-white p-3 text-sm hover:border-[#011F5B]"
+                    >
+                      <Upload size={18} className="text-[#011F5B]" />
+                      <span className="min-w-0 flex-1 truncate">
+                        {paymentReceipt ? paymentReceipt.name : "Choose a receipt image (max 5 MB)"}
+                      </span>
+                      <span className="font-semibold text-[#011F5B]">Browse</span>
+                    </label>
+                    <input
+                      id="payment-receipt"
+                      type="file"
+                      accept="image/*"
+                      className="sr-only"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        if (!file.type.startsWith("image/") || file.size > 5 * 1024 * 1024) {
+                          toast.error("Choose an image no larger than 5 MB.");
+                          e.target.value = "";
+                          return;
+                        }
+                        setPaymentReceipt(file);
+                      }}
+                    />
+                    <p className="mt-1 text-xs text-gray-500">
+                      We’ll review the receipt before the order enters processing.
+                    </p>
+                  </div>
+                </div>
+              )}
+
               <button
                 type="button"
                 onClick={handleCheckout}
-                disabled={isSubmitting || items.length === 0}
+                disabled={
+                  isSubmitting ||
+                  items.length === 0 ||
+                  (paymentMethod === "BANK_TRANSFER" &&
+                    !hasMadeToOrderItems &&
+                    (!bankSettings || !paymentReceipt))
+                }
                 className="btn-primary w-full mt-8 py-4 text-lg flex items-center justify-center gap-2 disabled:opacity-70"
               >
                 {isSubmitting ? (

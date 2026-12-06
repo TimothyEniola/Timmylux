@@ -17,6 +17,7 @@ export default function AdminAnalytics() {
         const response = await apiRequest('/admin/analytics');
         setData(response.data);
       } catch (error) {
+        console.error("Failed to load analytics data:", error);
         toast.error("Failed to load analytics data");
       } finally {
         setIsLoading(false);
@@ -79,8 +80,8 @@ ${data.recentOrders.slice(0, 5).map(order => `- ${order.user?.name || 'Guest'} (
       setCopiedAnalytics(true);
       setTimeout(() => setCopiedAnalytics(false), 2000);
       toast.success("Analytics copied!");
-    } catch (err) {
-      toast.error('Failed to copy');
+    } catch (error) {
+      toast.error(error.message || "Failed to copy analytics.");
     }
   };
 
@@ -104,22 +105,22 @@ ${data.recentOrders.slice(0, 5).map(order => `- ${order.user?.name || 'Guest'} (
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          <div className="bg-white rounded-xl shadow-sm p-6 border-l-4 border-[#fbbf24]">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6 mb-8">
+          <div className="bg-white rounded-xl shadow-sm p-4 sm:p-6 border-l-4 border-[#fbbf24]">
             <h3 className="text-gray-600 text-sm font-medium mb-2">Total Paid Revenue</h3>
-            <p className="text-3xl font-bold text-[#D4AF37]">₦{(data.sales.total / 1000000).toFixed(1)}M</p>
+            <p className="text-2xl sm:text-3xl font-bold text-[#D4AF37]">₦{(data.sales.total / 1000000).toFixed(1)}M</p>
           </div>
-          <div className="bg-white rounded-xl shadow-sm p-6 border-l-4 border-[#D4AF37]">
+          <div className="bg-white rounded-xl shadow-sm p-4 sm:p-6 border-l-4 border-[#D4AF37]">
             <h3 className="text-gray-600 text-sm font-medium mb-2">Total Paid Orders</h3>
-            <p className="text-3xl font-bold text-[#D4AF37]">{data.sales.orderCount}</p>
+            <p className="text-2xl sm:text-3xl font-bold text-[#D4AF37]">{data.sales.orderCount}</p>
           </div>
-          <div className="bg-white rounded-xl shadow-sm p-6 border-l-4 border-[#011F5B]">
+          <div className="bg-white rounded-xl shadow-sm p-4 sm:p-6 border-l-4 border-[#011F5B]">
             <h3 className="text-gray-600 text-sm font-medium mb-2">Registered Users</h3>
-            <p className="text-3xl font-bold text-[#011F5B]">{data.users.total}</p>
+            <p className="text-2xl sm:text-3xl font-bold text-[#011F5B]">{data.users.total}</p>
           </div>
-          <div className="bg-white rounded-xl shadow-sm p-6 border-l-4 border-green-500">
+          <div className="bg-white rounded-xl shadow-sm p-4 sm:p-6 border-l-4 border-green-500">
             <h3 className="text-gray-600 text-sm font-medium mb-2">Verified Users</h3>
-            <p className="text-3xl font-bold text-green-600">{data.users.verified}</p>
+            <p className="text-2xl sm:text-3xl font-bold text-green-600">{data.users.verified}</p>
           </div>
         </div>
 

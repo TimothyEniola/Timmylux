@@ -6,6 +6,7 @@ import {
   Phone,
   Home,
   CheckCircle,
+  ImagePlus,
 } from "lucide-react";
 import { apiRequest } from "../utils/api";
 
@@ -259,26 +260,56 @@ export default function CustomRequest() {
                   required
                 />
 
-                {/* Image upload */}
-                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
-                  <label className="w-full sm:w-auto text-sm font-medium">Reference image (optional)</label>
-                  <div className="flex-1">
-                    <input
-                      type="file"
-                      accept="image/*"
-                      multiple
-                      onChange={handleImageChange}
-                      className="w-full"
-                    />
-                    <p className="mt-1 text-xs text-gray-500">Up to 5 images, maximum 5 MB each.</p>
+                <div>
+                  <label className="mb-2 block text-sm font-semibold text-gray-800">
+                    Reference images <span className="font-normal text-gray-500">(optional)</span>
+                  </label>
+                  <div className="rounded-2xl border border-dashed border-gray-300 bg-gray-50 p-5 sm:p-6">
+                    <div className="flex flex-col items-center text-center">
+                      <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[#011F5B]/10 text-[#011F5B]">
+                        <ImagePlus size={23} aria-hidden="true" />
+                      </div>
+                      <p className="font-semibold text-gray-800">Show us your inspiration</p>
+                      <p className="mt-1 text-sm text-gray-500">
+                        Add up to 5 images, up to 5 MB each.
+                      </p>
+                      <label
+                        htmlFor="custom-request-images"
+                        className="mt-4 inline-flex cursor-pointer items-center rounded-lg bg-[#011F5B] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0e2c5b]"
+                      >
+                        Choose images
+                      </label>
+                      <input
+                        id="custom-request-images"
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        onChange={handleImageChange}
+                        className="sr-only"
+                      />
+                    </div>
+
                     {previewUrls.length > 0 && (
-                      <div className="mt-3 flex flex-wrap items-start gap-3">
+                      <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
                         {previewUrls.map((url, index) => (
-                          <div key={url} className="relative">
-                            <img src={url} alt={`Reference preview ${index + 1}`} className="h-24 w-28 rounded-md border object-cover" />
+                          <div key={url} className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+                            <img
+                              src={url}
+                              alt={`Reference preview ${index + 1}`}
+                              className="h-28 w-full object-cover"
+                            />
+                            <p className="truncate px-2 py-1.5 text-center text-xs text-gray-500">
+                              Image {index + 1}
+                            </p>
                           </div>
                         ))}
-                        <button type="button" onClick={removeImages} className="text-sm text-red-600 underline">Remove images</button>
+                        <button
+                          type="button"
+                          onClick={removeImages}
+                          className="col-span-full justify-self-center text-sm font-medium text-red-600 hover:underline"
+                        >
+                          Remove all images
+                        </button>
                       </div>
                     )}
                   </div>

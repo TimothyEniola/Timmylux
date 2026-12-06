@@ -59,7 +59,7 @@ export default function AdminEvents() {
   const { addNotification } = useNotificationStore();
   const [events, setEvents] = useState([]);
   const [eventParticipants, setEventParticipants] = useState({});
-  const [locations] = useState(() => readStoredArray("companyLocations"));
+  const [locations, setLocations] = useState([]);
   const [useBackend, setUseBackend] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editingEvent, setEditingEvent] = useState(null);
@@ -68,6 +68,20 @@ export default function AdminEvents() {
   const [branchResult, setBranchResult] = useState(null);
   const [branchUnavailableNumbers, setBranchUnavailableNumbers] = useState([]);
   const [branchSale, setBranchSale] = useState({ number: "", name: "", email: "", phone: "", branchId: "" });
+
+  useEffect(() => {
+    let active = true;
+    apiRequest("/admin/locations")
+      .then(({ data }) => {
+        if (active) setLocations(data);
+      })
+      .catch((error) => {
+        if (active) toast.error(error.message || "Could not load branch locations.");
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
