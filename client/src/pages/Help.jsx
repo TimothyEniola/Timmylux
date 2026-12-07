@@ -109,17 +109,27 @@ export default function Help() {
     {
       icon: Home,
       title: "Home Page",
-      desc: "The home page shows featured furniture collections, flash sales, new arrivals, and highlights from TimmyLux. Use it as your starting point to explore what's available.",
+      desc: "Start here to see featured furniture, collections, promotions, and highlights from TimmyLux, then follow links to explore the rest of the site.",
     },
     {
       icon: Search,
       title: "Search & Browse Products",
-      desc: "Use the search bar at the top (desktop) or inside the sidebar menu (mobile) to find specific furniture. You can also browse by category using the filter on the Shop page.",
+      desc: "On the Shop page, search collections and products by name and narrow the results with the category filter. Open a product to review its details and available options.",
+    },
+    {
+      icon: Home,
+      title: "About TimmyLux",
+      desc: "Visit About Us to learn about the company, our story, and our work. Use the site navigation or the quick link above to find the page.",
+    },
+    {
+      icon: MapPin,
+      title: "Locations",
+      desc: "The Locations page lists available branches with their current open status, address, phone number, hours, and directions when provided. Check the listing before visiting.",
     },
     {
       icon: ShoppingCart,
       title: "Cart",
-      desc: "Add products to your cart by clicking the cart icon on any product card. Visit the Cart page to review items, update quantities, or remove products before checking out.",
+      desc: "Add products from their cards, then review the cart to change quantities or remove items. The order summary shows the subtotal, delivery charge, and total before checkout.",
     },
     {
       icon: Heart,
@@ -129,22 +139,22 @@ export default function Help() {
     {
       icon: CreditCard,
       title: "Checkout & Payment",
-      desc: "Furniture checkout is currently a demo and does not charge your card. Ticket games can accept Paystack when online sales are enabled, or you can pay at the listed branch.",
+      desc: "Sign in, enter delivery details, and choose an available payment method. Paystack takes you to secure online payment; direct bank transfer requires uploading an image of your receipt. Made-to-order items are submitted as build requests while TimmyLux confirms the timeline and payment.",
     },
     {
       icon: Package,
       title: "Order History",
-      desc: "View all your past and current orders under your account. Each order shows the status, items purchased, total cost, and delivery information.",
+      desc: "View your orders, payment status, items, and totals under your account. Open an order for more details, or copy its ID/payment reference to track it or contact support.",
     },
     {
       icon: Truck,
       title: "Track Order",
-      desc: "Track your delivery in real time using the Track Order page. Enter your order ID to see your current delivery status and estimated arrival time.",
+      desc: "Enter an order ID or payment reference on Track Order to see the order status and its available tracking updates. Sign in to access this page.",
     },
     {
       icon: User,
       title: "Your Account & Profile",
-      desc: "Sign in or create an account to save your orders, wishlist, and preferences. Update your name, email, and profile photo from the Profile page under Account Settings.",
+      desc: "Create an account or sign in to check out, view orders, track orders, and save wishlist items. Your Profile page lets you update your name, phone number, and profile photo.",
     },
     {
       icon: Images,
@@ -154,12 +164,12 @@ export default function Help() {
     {
       icon: GraduationCap,
       title: "TimmyLux Academy",
-      desc: "Our Academy offers hands-on furniture design and craftsmanship training. Learn woodworking, interior design basics, and how to run a furniture business. Visit the Academy page to apply.",
+      desc: "Explore the Academy page for information about furniture design and craftsmanship training. The application portal is not yet available; the page will announce when applications open.",
     },
     {
       icon: Ticket,
       title: "Events & Ticket Games",
-      desc: "Explore promotions, awards, programs, and ticket games. For a ticket game, choose an available number online and pay through Paystack, or visit the listed branch to choose a paper ticket.",
+      desc: "Explore current events and ticket games. Where online sales are open, select available numbers and pay with Paystack; otherwise, check the event page for participating branches and in-person ticket instructions.",
     },
     {
       icon: ClipboardList,
@@ -174,7 +184,7 @@ export default function Help() {
     {
       icon: Settings,
       title: "Account Settings",
-      desc: "Manage your password, notification preferences, and personal details from the Settings page. Access it via your profile dropdown in the sidebar.",
+      desc: "From Settings, update your name and phone number, save your delivery address, change your password, and manage email, push, and SMS notification preferences. Your email address is read-only.",
     },
   ];
 
@@ -187,7 +197,7 @@ export default function Help() {
     {
       question: "How do I search for a product?",
       answer:
-        "On desktop, use the search bar in the top bar. On mobile, open the sidebar menu and use the search bar at the top. Type a product name, category, or collection and press Enter.",
+        "Open Shop and use the search field to find collections or products. Choose a category from the filter to narrow the results, then open a product to see its details and available options.",
     },
     {
       question: "How do I add a product to my cart?",
@@ -202,17 +212,42 @@ export default function Help() {
     {
       question: "How do I track my order?",
       answer:
-        "Go to Track Order from the sidebar menu. Enter your order ID (found in your Order History or confirmation email) to see your real-time delivery status.",
+        "Sign in and open Track Order. Enter the order ID or payment reference shown in Order History to view the current status and any available tracking updates.",
     },
     {
       question: "What payment methods do you accept?",
       answer:
-        "Furniture checkout is currently a frontend demo and no payment is charged. For ticket games with online sales enabled, payment is processed by Paystack. Branch ticket sales are paid in person.",
+        "For furniture orders, choose secure Paystack checkout or direct bank transfer when available. For bank transfer, use the account details shown at checkout and upload an image of your receipt; the team reviews it before processing the order. For made-to-order items, submit the build request and the team will confirm the timeline and payment. Online ticket games use Paystack when sales are open; branch tickets are paid in person.",
+    },
+    {
+      question: "What happens after I pay with Paystack?",
+      answer:
+        "Paystack returns you to a payment-verification page. If the payment is still pending, your order is saved; check Order History again shortly or contact support with your payment reference. Bank-transfer orders remain pending while the uploaded receipt is reviewed.",
+    },
+    {
+      question: "How do I apply a discount code?",
+      answer:
+        "At checkout, enter your coupon code in the coupon field and apply it before placing the order. If the code is invalid or expired, check the code details or contact support.",
+    },
+    {
+      question: "Do I need an account to use the site?",
+      answer:
+        "You can browse products, locations, events, and the gallery without signing in. You must sign in to complete a furniture checkout, view order history, track an order, or save wishlist items.",
+    },
+    {
+      question: "How do I update my delivery address or password?",
+      answer:
+        "Sign in and open Account Settings. Use the Address tab to save your delivery address, the Profile tab to update your name or phone, and the Security tab to change your password. The email on your account cannot currently be edited there.",
+    },
+    {
+      question: "Where can I find a TimmyLux branch?",
+      answer:
+        "Open Locations to see branch addresses, open status, hours, phone numbers, and map directions when available. For ticket games, use the participating-branch details on the event page and check that the branch is open before visiting.",
     },
     {
       question: "How do I join a ticket game?",
       answer:
-        "Open the game from Programs & Events, choose available numbers, enter your name and email, then pay the ticket price through Paystack. No account or password is needed. After payment is confirmed, each number reveals its assigned prize. You can also visit a branch, pay for a ticket, and open an available numbered paper there.",
+        "Open the event or game page. If online sales are open, choose available numbers (up to 10), enter your name and email, and pay through Paystack. You do not need an account. Numbers are held briefly during payment and reveal their prizes after confirmation. If online sales are closed or unavailable, follow the branch instructions on the event page.",
     },
     {
       question: "Can I see which prize belongs to my ticket number?",
@@ -248,7 +283,7 @@ export default function Help() {
     {
       question: "How do I apply for TimmyLux Academy?",
       answer:
-        "Visit the Academy page from the sidebar. Read about the program, then click 'Apply Now' and fill in the application form. Our team will review your application and contact you.",
+        "Visit the Academy page to read about the program. The application portal is launching soon, so applications cannot currently be submitted through the site.",
     },
     {
       question: "How do I submit a custom furniture request?",
@@ -258,7 +293,7 @@ export default function Help() {
     {
       question: "How do I update my profile information?",
       answer:
-        "Click on your profile at the bottom of the sidebar, then select 'Profile' from the dropdown. From there you can update your name, email, and profile photo.",
+        "Sign in and open Profile to update your name, phone number, and profile photo. To update your saved address, password, or notification preferences, open Account Settings. Your account email is currently read-only.",
     },
     {
       question: "I forgot my password. What do I do?",
@@ -294,10 +329,13 @@ export default function Help() {
           <div className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-3">
             {[
               { label: "Shop", to: "/products", icon: ShoppingCart },
+              { label: "About Us", to: "/about", icon: Home },
               { label: "Gallery", to: "/gallery", icon: Images },
               { label: "Locations", to: "/locations", icon: MapPin },
               { label: "Track Order", to: "/track-order", icon: Truck },
               { label: "Academy", to: "/academy", icon: GraduationCap },
+              { label: "Custom Request", to: "/custom-request", icon: ClipboardList },
+              { label: "Events", to: "/#events", icon: Ticket },
               { label: "Contact Support", to: "/help#contact", icon: MessageSquare },
             ].map(({ label, to, icon }) => (
               <Link
@@ -357,7 +395,7 @@ export default function Help() {
               {
                 step: "3",
                 title: "Add to Cart & Checkout",
-                desc: "Click the cart icon on a product to add it. Review your cart, then proceed to checkout to enter delivery details and pay.",
+                desc: "Add products to your cart, review quantities, and continue to checkout. Sign in, enter delivery details, and choose a payment method; made-to-order items are submitted as build requests.",
               },
             ].map(({ step, title, desc }) => (
               <div key={step} className="rounded-2xl p-5 bg-[#F8F9FC] border border-gray-200">
