@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Truck,
   CreditCard,
@@ -10,8 +10,11 @@ import {
   Loader2,
   Landmark,
   Upload,
+  Copy,
+  Check,
 } from "lucide-react";
 import { toast } from "react-toastify";
+import { copyTextToClipboard } from "../utils/eventSharing";
 import useCartStore from "../store/cartStore";
 import useAuthStore from "../store/authStore";
 import useProductStore from "../store/productStore";
@@ -40,6 +43,8 @@ export default function Checkout() {
   const [isLoadingBankSettings, setIsLoadingBankSettings] = useState(false);
   const [bankSettingsError, setBankSettingsError] = useState("");
   const [paymentReceipt, setPaymentReceipt] = useState(null);
+  const [accountNumberCopied, setAccountNumberCopied] = useState(false);
+  const accountNumberCopyTimeout = useRef(null);
   const [checkoutIdempotencyKey] = useState(() => {
     const storageKey = "timmylux.checkout-idempotency-key";
     const existingKey = sessionStorage.getItem(storageKey);
@@ -58,6 +63,34 @@ export default function Checkout() {
     lga: "",
     state: "",
   });
+
+  useEffect(() => {
+    return () => {
+      if (accountNumberCopyTimeout.current) {
+        window.clearTimeout(accountNumberCopyTimeout.current);
+      }
+    };
+  }, []);
+
+  const handleCopyAccountNumber = async () => {
+    try {
+      await copyTextToClipboard(String(bankSettings.accountNumber));
+      setAccountNumberCopied(true);
+      if (accountNumberCopyTimeout.current) {
+        window.clearTimeout(accountNumberCopyTimeout.current);
+      }
+      accountNumberCopyTimeout.current = window.setTimeout(() => {
+        setAccountNumberCopied(false);
+        accountNumberCopyTimeout.current = null;
+      }, 2000);
+      toast.success("Account number copied.", {
+        autoClose: 2000,
+        hideProgressBar: true,
+      });
+    } catch {
+      toast.error("Could not copy the account number. Please copy it manually.");
+    }
+  };
 
   useEffect(() => {
     if (!isAuthenticated) return undefined;
@@ -613,7 +646,30 @@ export default function Checkout() {
                     <dl className="grid gap-2 text-sm sm:grid-cols-2">
                       <div><dt className="text-gray-500">Bank</dt><dd className="font-semibold">{bankSettings.bankName}</dd></div>
                       <div><dt className="text-gray-500">Account name</dt><dd className="font-semibold">{bankSettings.accountName}</dd></div>
-                      <div><dt className="text-gray-500">Account number</dt><dd className="font-semibold tracking-wide">{bankSettings.accountNumber}</dd></div>
+                      <div>
+                        <dt className="text-gray-500">Account number</dt>
+                        <dd className="flex flex-wrap items-center gap-x-2 font-semibold tracking-wide">
+                          <span>{bankSettings.accountNumber}</span>
+                          <button
+                            type="button"
+                            onClick={handleCopyAccountNumber}
+                            aria-label={accountNumberCopied ? "Account number copied" : "Copy account number"}
+                            className="inline-flex min-h-7 items-center gap-1 rounded px-1.5 text-xs font-medium tracking-normal text-[#011F5B] transition-colors hover:bg-[#011F5B]/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#011F5B]"
+                          >
+                            {accountNumberCopied ? (
+                              <>
+                                <Check size={14} aria-hidden="true" />
+                                <span>Copied!</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy size={14} aria-hidden="true" />
+                                <span>Copy</span>
+                              </>
+                            )}
+                          </button>
+                        </dd>
+                      </div>
                       <div><dt className="text-gray-500">Amount</dt><dd className="font-semibold">₦{finalTotal.toLocaleString()}</dd></div>
                     </dl>
                   ) : (
